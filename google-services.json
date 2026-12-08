@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "954390697160",
+    "project_id": "ksg-battle",
+    "storage_bucket": "ksg-battle.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:954390697160:android:72c1f13ca653ad0104c1fd",
+        "android_client_info": {
+          "package_name": "com.ksgbattle.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC75nDEGqi7v2PYbkU6WVeCJeuxX6EeNKw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
