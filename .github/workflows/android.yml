@@ -23,12 +23,50 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract app project
+      - name: Extract app project and configure Firebase
         run: |
           unzip -q KsgBattle_Phone_Build_Package.zip -d project
-          sed -i -E 's/(minSdk(Version)?[[:space:]]*=[[:space:]]*)"?[0-9]+"?/\124/g' project/app/build.gradle* 2>/dev/null || true
+          sed -i -E 's/(minSdk(Version)?[[:space:]]*=?[[:space:]]*)"?[0-9]+"?/\124/g' project/app/build.gradle* 2>/dev/null || true
           sed -i -E 's/(minSdk(Version)?[[:space:]]+)[0-9]+/\124/g' project/app/build.gradle* 2>/dev/null || true
-          sed -i -E 's/(minSdk[[:space:]]*=[[:space:]]*)"[0-9]+"/\1"24"/g' project/gradle/libs.versions.toml 2>/dev/null || true
+          sed -i -E 's/(minSdk[[:space:]]*=[[:space:]]*")[0-9]+"/\124"/g' project/gradle/libs.versions.toml 2>/dev/null || true
+          if [ -f google-services.json ]; then
+            cp -f google-services.json project/app/google-services.json
+          fi
+          if [ -f MainActivity.kt ]; then
+            mkdir -p project/app/src/main/java/com/ksgbattle/app
+            cp -f MainActivity.kt project/app/src/main/java/com/ksgbattle/app/MainActivity.kt
+          fi
+          python3 - << 'EOF'
+          import pathlib
+
+          root_gradle = pathlib.Path("project/build.gradle.kts")
+          if root_gradle.exists():
+              txt = root_gradle.read_text()
+              if "com.google.gms.google-services" not in txt and "plugins {" in txt:
+                  txt = txt.replace(
+                      "plugins {",
+                      'plugins {\n    id("com.google.gms.google-services") version "4.4.2" apply false',
+                      1,
+                  )
+                  root_gradle.write_text(txt)
+
+          app_gradle = pathlib.Path("project/app/build.gradle.kts")
+          if app_gradle.exists():
+              txt = app_gradle.read_text()
+              if "com.google.gms.google-services" not in txt and "plugins {" in txt:
+                  txt = txt.replace(
+                      "plugins {",
+                      'plugins {\n    id("com.google.gms.google-services")',
+                      1,
+                  )
+              if "firebase-bom" not in txt and "dependencies {" in txt:
+                  txt = txt.replace(
+                      "dependencies {",
+                      'dependencies {\n    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))\n    implementation("com.google.firebase:firebase-auth-ktx")\n    implementation("com.google.firebase:firebase-firestore-ktx")',
+                      1,
+                  )
+              app_gradle.write_text(txt)
+          EOF
 
       - name: Build APK
         run: gradle -p project :app:assembleDebug
