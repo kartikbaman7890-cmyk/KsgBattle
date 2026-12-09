@@ -30,7 +30,7 @@ jobs:
           cp -f MainActivity.kt AdminScreen.kt project/app/src/main/java/com/ksgbattle/app/
           python3 -c "import PIL" 2>/dev/null || python3 -m pip install -q --break-system-packages pillow || python3 -m pip install -q pillow
           python3 - << 'EOF'
-          import pathlib, shutil
+          import pathlib, re, shutil
           from PIL import Image
 
           rg = pathlib.Path("project/build.gradle.kts")
@@ -53,7 +53,6 @@ jobs:
                       c = Image.open(p).convert("RGBA")
                       if c.width >= 64 and c.height >= 64:
                           img = c
-                          print("Using logo:", p)
                           break
                   except Exception:
                       pass
@@ -72,11 +71,17 @@ jobs:
               r = img.resize((sz, sz))
               r.save(d / "ic_launcher.png")
               r.save(d / "ic_launcher_round.png")
+
+          for mf in pathlib.Path("project/app").rglob("AndroidManifest.xml"):
+              mt = mf.read_text()
+              mt = re.sub(r'\s*android:(?:roundI|i)con="[^"]*"', '', mt)
+              mt = mt.replace("<application", '<application android:icon="@drawable/ksg_logo" android:roundIcon="@drawable/ksg_logo"', 1)
+              mf.write_text(mt)
           EOF
 
       - run: gradle -p project :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: KSG-BATTLE-APK
+          name: KSG-BATTLE-V3-APK
           path: project/app/build/outputs/apk/debug/app-debug.apk
           
