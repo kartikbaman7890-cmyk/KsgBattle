@@ -374,7 +374,8 @@ private fun WalletPage(profile: UserProfile) {
                 }
             }
         }
-        WalletActionSection(playerName = profile.name, winningBalance = profile.winning)
+        WalletActionSection(playerName = profile.name, winningBalance = profile.winning.toInt())
+        
         
         Spacer(Modifier.height(16.dp))
     }
