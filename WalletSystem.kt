@@ -494,5 +494,174 @@ fun AdminWalletRequestsSection() {
         }
     }
 }
+private data class WinningPlayerItem(
+    val uid: String = "",
+    val name: String = "",
+    val email: String = "",
+    val inGameId: String = "",
+    val winning: Int = 0
+)
+
+@Composable
+fun AdminSendWinningSection() {
+    val context = LocalContext.current
+    val db = remember { FirebaseFirestore.getInstance() }
+    var showDialog by remember { mutableStateOf(false) }
+    var players by remember { mutableStateOf<List<WinningPlayerItem>>(emptyList()) }
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedUid by remember { mutableStateOf("") }
+    var prizeText by remember { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
+
+    LaunchedEffect(showDialog) {
+        if (showDialog) {
+            db.collection("registrations").get().addOnSuccessListener { regSnap ->
+                val uidMap = mutableMapOf<String, String>()
+                regSnap.documents.forEach { r ->
+                    val em = (r.getString("userEmail") ?: "").lowercase()
+                    val gid = r.getString("inGameId") ?: ""
+                    if (em.isNotEmpty() && gid.isNotEmpty()) {
+                        uidMap[em] = gid
+                    }
+                }
+                db.collection("users").get().addOnSuccessListener { userSnap ->
+                    players = userSnap.documents.map { d ->
+                        val em = d.getString("email") ?: ""
+                        val directGid = d.getString("inGameId") ?: ""
+                        WinningPlayerItem(
+                            uid = d.id,
+                            name = d.getString("name") ?: "Player",
+                            email = em,
+                            inGameId = if (directGid.isNotEmpty()) directGid else (uidMap[em.lowercase()] ?: ""),
+                            winning = (d.getLong("winning") ?: 0L).toInt()
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    Button(
+        onClick = {
+            searchQuery = ""
+            selectedUid = ""
+            prizeText = ""
+            showDialog = true
+        },
+        modifier = Modifier.fillMaxWidth().height(44.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853)),
+        shape = RoundedCornerShape(10.dp)
+    ) {
+        Text("+ SEND WINNING PRIZE TO PLAYER", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+    }
+
+    if (showDialog) {
+        val q = searchQuery.trim().lowercase()
+        val filtered = if (q.isEmpty()) {
+            players
+        } else {
+            players.filter {
+                it.name.lowercase().contains(q) ||
+                    it.email.lowercase().contains(q) ||
+                    it.inGameId.lowercase().contains(q)
+            }
+        }
+        val selectedPlayer = players.find { it.uid == selectedUid }
+
+        AlertDialog(
+            onDismissRequest = { if (!sending) showDialog = false },
+            containerColor = Color(0xFF0F172A),
+            title = { Text("Send Winning Prize", color = Color.White, fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        label = { Text("Search Name / FF UID / Email") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(6.dp))
+
+                    filtered.take(4).forEach { p ->
+                        val isSel = p.uid == selectedUid
+                        OutlinedButton(
+                            onClick = { selectedUid = p.uid },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                "${if (isSel) "✓ " else ""}${p.name} (${if (p.inGameId.isNotEmpty()) p.inGameId else p.email}) • ₹${p.winning}",
+                                color = if (isSel) Color(0xFF00E676) else Color.White,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(6, 20, 40).forEach { quickAmt ->
+                            OutlinedButton(
+                                onClick = {
+                                    val cur = prizeText.toIntOrNull() ?: 0
+                                    prizeText = (cur + quickAmt).toString()
+                                },
+                                modifier = Modifier.weight(1f).height(34.dp)
+                            ) {
+                                Text("+₹$quickAmt", color = Color(0xFFFFD54F), fontSize = 11.sp)
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedTextField(
+                        value = prizeText,
+                        onValueChange = { prizeText = it.filter { ch -> ch.isDigit() } },
+                        label = { Text("Winning Amount (₹)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !sending,
+                    onClick = {
+                        val amt = prizeText.toIntOrNull() ?: 0
+                        if (selectedPlayer == null) {
+                            Toast.makeText(context, "Pehle upar se player select karein", Toast.LENGTH_SHORT).show()
+                            return@Button
+                        }
+                        if (amt <= 0) {
+                            Toast.makeText(context, "Sahi prize amount dalein", Toast.LENGTH_SHORT).show()
+                            return@Button
+                        }
+                        sending = true
+                        db.collection("users").document(selectedPlayer.uid)
+                            .update("winning", FieldValue.increment(amt.toLong()))
+                            .addOnSuccessListener {
+                                sending = false
+                                showDialog = false
+                                Toast.makeText(context, "₹$amt winning ${selectedPlayer.name} ke wallet mein add ho gayi!", Toast.LENGTH_LONG).show()
+                            }
+                            .addOnFailureListener {
+                                sending = false
+                                Toast.makeText(context, "Error: ${it.localizedMessage}", Toast.LENGTH_SHORT).show()
+                            }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853))
+                ) {
+                    Text(if (sending) "SENDING..." else "SEND ₹", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { if (!sending) showDialog = false }) {
+                    Text("CANCEL", color = Color(0xFF94A3B8))
+                }
+            }
+        )
+    }
+}
 
                       
