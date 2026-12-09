@@ -23,7 +23,7 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract app project and configure Firebase
+      - name: Extract project, Firebase & App Icon
         run: |
           unzip -q KsgBattle_Phone_Build_Package.zip -d project
           sed -i -E 's/(minSdk(Version)?[[:space:]]*=?[[:space:]]*)"?[0-9]+"?/\124/g' project/app/build.gradle* 2>/dev/null || true
@@ -33,6 +33,7 @@ jobs:
           cp -f google-services.json project/app/google-services.json
           mkdir -p project/app/src/main/java/com/ksgbattle/app
           cp -f MainActivity.kt AdminScreen.kt project/app/src/main/java/com/ksgbattle/app/
+          python3 -c "import PIL" 2>/dev/null || python3 -m pip install -q --break-system-packages pillow || python3 -m pip install -q pillow
           python3 - << 'EOF'
           import pathlib
 
@@ -50,6 +51,22 @@ jobs:
               if "firebase-bom" not in t and "dependencies {" in t:
                   t = t.replace("dependencies {", 'dependencies {\n    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))\n    implementation("com.google.firebase:firebase-auth-ktx")\n    implementation("com.google.firebase:firebase-firestore-ktx")', 1)
               ag.write_text(t)
+
+          res = pathlib.Path("project/app/src/main/res")
+          (res / "drawable").mkdir(parents=True, exist_ok=True)
+          logo = next((p for p in pathlib.Path(".").glob("logo.*") if p.suffix.lower() in [".png", ".jpg", ".jpeg", ".webp"]), None)
+          if logo:
+              from PIL import Image
+              img = Image.open(logo).convert("RGBA")
+              img.resize((512, 512)).save(res / "drawable/ksg_logo.png")
+              for p in res.glob("mipmap-*/*ic_launcher*"):
+                  p.unlink(missing_ok=True)
+              for folder, sz in [("mipmap-mdpi", 48), ("mipmap-hdpi", 72), ("mipmap-xhdpi", 96), ("mipmap-xxhdpi", 144), ("mipmap-xxxhdpi", 192)]:
+                  d = res / folder
+                  d.mkdir(parents=True, exist_ok=True)
+                  resized = img.resize((sz, sz))
+                  resized.save(d / "ic_launcher.png")
+                  resized.save(d / "ic_launcher_round.png")
           EOF
 
       - name: Build APK
