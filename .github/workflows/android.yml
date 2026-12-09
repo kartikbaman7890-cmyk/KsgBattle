@@ -36,6 +36,7 @@ jobs:
           python3 -c "import PIL" 2>/dev/null || python3 -m pip install -q --break-system-packages pillow || python3 -m pip install -q pillow
           python3 - << 'EOF'
           import pathlib
+          from PIL import Image
 
           rg = pathlib.Path("project/build.gradle.kts")
           if rg.exists():
@@ -54,10 +55,15 @@ jobs:
 
           res = pathlib.Path("project/app/src/main/res")
           (res / "drawable").mkdir(parents=True, exist_ok=True)
-          logo = next((p for p in pathlib.Path(".").glob("logo.*") if p.suffix.lower() in [".png", ".jpg", ".jpeg", ".webp"]), None)
-          if logo:
-              from PIL import Image
-              img = Image.open(logo).convert("RGBA")
+          img = None
+          for p in sorted(pathlib.Path(".").iterdir()):
+              if p.is_file() and p.suffix.lower() in [".png", ".jpg", ".jpeg", ".webp"]:
+                  try:
+                      img = Image.open(p).convert("RGBA")
+                      break
+                  except Exception:
+                      img = None
+          if img is not None:
               img.resize((512, 512)).save(res / "drawable/ksg_logo.png")
               for p in res.glob("mipmap-*/*ic_launcher*"):
                   p.unlink(missing_ok=True)
