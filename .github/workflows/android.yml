@@ -27,7 +27,7 @@ jobs:
           sed -i -E 's/kotlin = "2\.0\.0"/kotlin = "2.0.21"/g' project/gradle/libs.versions.toml 2>/dev/null || true
           cp -f google-services.json project/app/google-services.json
           mkdir -p project/app/src/main/java/com/ksgbattle/app
-          cp -f MainActivity.kt AdminScreen.kt project/app/src/main/java/com/ksgbattle/app/
+          cp -f MainActivity.kt AdminScreen.kt WalletSystem.kt project/app/src/main/java/com/ksgbattle/app/
           python3 -c "import PIL" 2>/dev/null || python3 -m pip install -q --break-system-packages pillow || python3 -m pip install -q pillow
           python3 - << 'EOF'
           import pathlib, re, shutil
@@ -43,7 +43,7 @@ jobs:
               if "google-services" not in t:
                   t = t.replace("plugins {", 'plugins {\n    id("com.google.gms.google-services")', 1)
               if "firebase-bom" not in t:
-                  t = t.replace("dependencies {", 'dependencies {\n    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))\n    implementation("com.google.firebase:firebase-auth-ktx")\n    implementation("com.google.firebase:firebase-firestore-ktx")', 1)
+                  t = t.replace("dependencies {", 'dependencies {\n    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))\n    implementation("com.google.firebase:firebase-auth-ktx")\n    implementation("com.google.firebase:firebase-firestore-ktx")\n    implementation("com.google.zxing:core:3.5.3")', 1)
               ag.write_text(t)
 
           img = None
@@ -82,6 +82,6 @@ jobs:
       - run: gradle -p project :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: KSG-BATTLE-V3-APK
+          name: KSG-BATTLE-WALLET-APK
           path: project/app/build/outputs/apk/debug/app-debug.apk
           
