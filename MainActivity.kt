@@ -374,7 +374,8 @@ private fun WalletPage(profile: UserProfile) {
                 }
             }
         }
-        ActionButton("ADD MONEY (COMING SOON)", enabled = false)
+        WalletActionSection(playerName = profile.name, winningBalance = profile.winning)
+        
         Spacer(Modifier.height(16.dp))
     }
 }
