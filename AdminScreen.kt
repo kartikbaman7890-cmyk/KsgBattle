@@ -67,6 +67,7 @@ internal fun AdminPanelScreen(
             OutlinedButton(onClick = onBack) { Text("EXIT", color = Pink, fontWeight = FontWeight.Bold) }
         }
 AdminWalletRequestsSection()
+AdminSendWinningSection()
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("Create Match", "Manage (${tournaments.size})", "Players (${regs.size})").forEachIndexed { idx, label ->
