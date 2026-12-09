@@ -48,8 +48,8 @@ internal data class JoinedMatch(
 )
 
 internal data class UserProfile(
-    val name: String = "Player", val email: String = "", val coins: Long = 250L,
-    val deposit: Long = 250L, val winning: Long = 0L, val bonus: Long = 100L, val isAdmin: Boolean = false
+    val name: String = "Player", val email: String = "", val coins: Long = 0L,
+    val deposit: Long = 0L, val winning: Long = 0L, val bonus: Long = 0L, val isAdmin: Boolean = false
 )
 
 class MainActivity : ComponentActivity() {
@@ -88,13 +88,13 @@ fun KsgBattleApp() {
                 profile = UserProfile(
                     s.getString("name") ?: user?.email?.substringBefore("@") ?: "Player",
                     s.getString("email") ?: (user?.email ?: ""),
-                    s.getLong("coins") ?: 250L, s.getLong("deposit") ?: 250L,
-                    s.getLong("winning") ?: 0L, s.getLong("bonus") ?: 100L,
+                    s.getLong("coins") ?: 0L, s.getLong("deposit") ?: 0L,
+                    s.getLong("winning") ?: 0L, s.getLong("bonus") ?: 0L,
                     s.getBoolean("isAdmin") ?: false
                 )
             } else {
                 db.collection("users").document(uid).set(
-                    mapOf("uid" to uid, "name" to (user?.email?.substringBefore("@") ?: "Player"), "email" to (user?.email ?: ""), "coins" to 250L, "deposit" to 250L, "winning" to 0L, "bonus" to 100L, "isAdmin" to false),
+                    mapOf("uid" to uid, "name" to (user?.email?.substringBefore("@") ?: "Player"), "email" to (user?.email ?: ""), "coins" to 0L, "deposit" to 0L, "winning" to 0L, "bonus" to 0L, "isAdmin" to false),
                     SetOptions.merge()
                 )
             }
@@ -447,7 +447,7 @@ private fun AuthScreen(auth: FirebaseAuth, db: FirebaseFirestore) {
             if (e.isEmpty() || p.length < 6) { err = "Valid email aur 6+ akshar ka password dalein."; return@ActionButton }
             loading = true; err = null
             if (signUp) auth.createUserWithEmailAndPassword(e, p).addOnSuccessListener { r ->
-                r.user?.uid?.let { uid -> db.collection("users").document(uid).set(mapOf("uid" to uid, "name" to name.trim().ifEmpty { e.substringBefore("@") }, "email" to e, "coins" to 250L, "deposit" to 250L, "winning" to 0L, "bonus" to 100L, "isAdmin" to false)) }
+                r.user?.uid?.let { uid -> db.collection("users").document(uid).set(mapOf("uid" to uid, "name" to name.trim().ifEmpty { e.substringBefore("@") }, "email" to e, "coins" to 0L, "deposit" to 0L, "winning" to 0L, "bonus" to 0L, "isAdmin" to false)) }
                 loading = false
             }.addOnFailureListener { loading = false; err = it.localizedMessage }
             else auth.signInWithEmailAndPassword(e, p).addOnSuccessListener { loading = false }.addOnFailureListener { loading = false; err = it.localizedMessage }
