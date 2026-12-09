@@ -421,38 +421,516 @@ private fun ProfilePage(profile: UserProfile, uid: String, onOpenAdmin: () -> Un
 }
 
 @Composable
-private fun AuthScreen(auth: FirebaseAuth, db: FirebaseFirestore) {
-    var signUp by remember { mutableStateOf(false) }
-    var name by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    var pass by remember { mutableStateOf("") }
-    var loading by remember { mutableStateOf(false) }
-    var err by remember { mutableStateOf<String?>(null) }
+private fun DarkAuthInput(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    leadingIcon: androidx.compose.ui.graphics.vector.ImageVector,
+    modifier: Modifier = Modifier,
+    isPassword: Boolean = false,
+    showPassword: Boolean = false,
+    onTogglePassword: (() -> Unit)? = null,
+    isPhone: Boolean = false,
+    keyboardType: androidx.compose.ui.text.input.KeyboardType = androidx.compose.ui.text.input.KeyboardType.Text
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFFF2F2F4))
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = leadingIcon,
+            contentDescription = null,
+            tint = Color(0xFF4B5563),
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(Modifier.width(10.dp))
 
-    Column(Modifier.fillMaxSize().background(Navy).verticalScroll(rememberScrollState()).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        BrandLogo(110)
-        Spacer(Modifier.height(12.dp))
-        Text("KSG BATTLE", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
-        Text("PLAY • COMPETE • WIN", color = Pink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-        Spacer(Modifier.height(22.dp))
-        if (signUp) { OutlinedTextField(name, { name = it }, label = { Text("Player Name") }, singleLine = true, modifier = Modifier.fillMaxWidth()); Spacer(Modifier.height(8.dp)) }
-        OutlinedTextField(email, { email = it }, label = { Text("Email") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(pass, { pass = it }, label = { Text("Password (6+ chars)") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-        if (err != null) { Spacer(Modifier.height(8.dp)); Text(err!!, color = Pink, fontSize = 12.sp) }
-        Spacer(Modifier.height(16.dp))
-        if (loading) CircularProgressIndicator(color = Pink)
-        else ActionButton(if (signUp) "CREATE ACCOUNT" else "LOGIN TO ARENA") {
-            val e = email.trim(); val p = pass.trim()
-            if (e.isEmpty() || p.length < 6) { err = "Valid email aur 6+ akshar ka password dalein."; return@ActionButton }
-            loading = true; err = null
-            if (signUp) auth.createUserWithEmailAndPassword(e, p).addOnSuccessListener { r ->
-                r.user?.uid?.let { uid -> db.collection("users").document(uid).set(mapOf("uid" to uid, "name" to name.trim().ifEmpty { e.substringBefore("@") }, "email" to e, "coins" to 0L, "deposit" to 0L, "winning" to 0L, "bonus" to 0L, "isAdmin" to false)) }
-                loading = false
-            }.addOnFailureListener { loading = false; err = it.localizedMessage }
-            else auth.signInWithEmailAndPassword(e, p).addOnSuccessListener { loading = false }.addOnFailureListener { loading = false; err = it.localizedMessage }
+        if (isPhone) {
+            Text(
+                text = "+91",
+                color = Color(0xFFEA1D24),
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp
+            )
+            Spacer(Modifier.width(10.dp))
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(22.dp)
+                    .background(Color(0xFFD1D5DB))
+            )
+            Spacer(Modifier.width(10.dp))
         }
-        TextButton({ signUp = !signUp; err = null }) { Text(if (signUp) "Already have an account? Login" else "New player? Create account", color = Pink) }
+
+        Box(
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            if (value.isEmpty()) {
+                Text(
+                    text = placeholder,
+                    color = Color(0xFF8E8E93),
+                    fontSize = 14.sp,
+                    maxLines = 1
+                )
+            }
+            androidx.compose.foundation.text.BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(
+                    color = Color(0xFF111827),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium
+                ),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFFEA1D24)),
+                visualTransformation = if (isPassword && !showPassword) {
+                    PasswordVisualTransformation()
+                } else {
+                    androidx.compose.ui.text.input.VisualTransformation.None
+                },
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = keyboardType),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        if (isPassword && onTogglePassword != null) {
+            Spacer(Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .clickable { onTogglePassword() },
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.size(20.dp)) {
+                    val w = size.width
+                    val h = size.height
+                    val eyeColor = Color(0xFF374151)
+                    val path = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(w * 0.08f, h * 0.5f)
+                        quadraticBezierTo(w * 0.5f, h * 0.12f, w * 0.92f, h * 0.5f)
+                        quadraticBezierTo(w * 0.5f, h * 0.88f, w * 0.08f, h * 0.5f)
+                        close()
+                    }
+                    drawPath(
+                        path = path,
+                        color = eyeColor,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.2f)
+                    )
+                    drawCircle(
+                        color = eyeColor,
+                        radius = w * 0.14f,
+                        center = androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.5f)
+                    )
+                    if (!showPassword) {
+                        drawLine(
+                            color = eyeColor,
+                            start = androidx.compose.ui.geometry.Offset(w * 0.18f, h * 0.82f),
+                            end = androidx.compose.ui.geometry.Offset(w * 0.82f, h * 0.18f),
+                            strokeWidth = 3.2f
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
+@Composable
+private fun AuthScreen(auth: FirebaseAuth, db: FirebaseFirestore) {
+    val bgBlack = Color(0xFF09090B)
+    val accentRed = Color(0xFFEA1D24)
+    val mutedGray = Color(0xFFA1A1AA)
+
+    var signUp by remember { mutableStateOf(false) }
+    var firstName by remember { mutableStateOf("") }
+    var lastName by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("") }
+    var mobile by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var pass by remember { mutableStateOf("") }
+    var referral by remember { mutableStateOf("") }
+    var showPass by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(false) }
+    var err by remember { mutableStateOf<String?>(null) }
+
+    var showResetDialog by remember { mutableStateOf(false) }
+    var resetEmail by remember { mutableStateOf("") }
+    var resetMsg by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(bgBlack)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 32.dp),
+        verticalArrangement = Arrangement.Center
+    ) {
+        if (!signUp) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Log", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Black)
+                Text("in", color = accentRed, fontSize = 36.sp, fontWeight = FontWeight.Black)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Welcome back! Please login to continue.",
+                color = mutedGray,
+                fontSize = 14.sp
+            )
+            Spacer(Modifier.height(32.dp))
+
+            DarkAuthInput(
+                value = username,
+                onValueChange = { username = it },
+                placeholder = "Username *",
+                leadingIcon = Icons.Default.Person
+            )
+            Spacer(Modifier.height(14.dp))
+
+            DarkAuthInput(
+                value = pass,
+                onValueChange = { pass = it },
+                placeholder = "Password *",
+                leadingIcon = Icons.Default.Lock,
+                isPassword = true,
+                showPassword = showPass,
+                onTogglePassword = { showPass = !showPass },
+                keyboardType = androidx.compose.ui.text.input.KeyboardType.Password
+            )
+            Spacer(Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Forgot Password? ", color = mutedGray, fontSize = 12.sp)
+                Text(
+                    "Reset Now",
+                    color = accentRed,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable {
+                        resetEmail = if (username.contains("@")) username.trim() else ""
+                        resetMsg = null
+                        showResetDialog = true
+                    }
+                )
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Regist", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Black)
+                Text("er", color = accentRed, fontSize = 36.sp, fontWeight = FontWeight.Black)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Create your account to get started.",
+                color = mutedGray,
+                fontSize = 14.sp
+            )
+            Spacer(Modifier.height(24.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                DarkAuthInput(
+                    value = firstName,
+                    onValueChange = { firstName = it },
+                    placeholder = "First Name",
+                    leadingIcon = Icons.Default.Person,
+                    modifier = Modifier.weight(1f)
+                )
+                DarkAuthInput(
+                    value = lastName,
+                    onValueChange = { lastName = it },
+                    placeholder = "Last Name",
+                    leadingIcon = Icons.Default.Person,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+
+            DarkAuthInput(
+                value = username,
+                onValueChange = { username = it },
+                placeholder = "Username *",
+                leadingIcon = Icons.Default.Person
+            )
+            Spacer(Modifier.height(12.dp))
+
+            DarkAuthInput(
+                value = mobile,
+                onValueChange = { mobile = it.filter { ch -> ch.isDigit() }.take(10) },
+                placeholder = "Mobile Number",
+                leadingIcon = Icons.Default.Call,
+                isPhone = true,
+                keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone
+            )
+            Spacer(Modifier.height(12.dp))
+
+            DarkAuthInput(
+                value = email,
+                onValueChange = { email = it },
+                placeholder = "Email",
+                leadingIcon = Icons.Default.Email,
+                keyboardType = androidx.compose.ui.text.input.KeyboardType.Email
+            )
+            Spacer(Modifier.height(12.dp))
+
+            DarkAuthInput(
+                value = pass,
+                onValueChange = { pass = it },
+                placeholder = "Password *",
+                leadingIcon = Icons.Default.Lock,
+                isPassword = true,
+                showPassword = showPass,
+                onTogglePassword = { showPass = !showPass },
+                keyboardType = androidx.compose.ui.text.input.KeyboardType.Password
+            )
+            Spacer(Modifier.height(12.dp))
+
+            DarkAuthInput(
+                value = referral,
+                onValueChange = { referral = it },
+                placeholder = "Referral Code (Optional)",
+                leadingIcon = Icons.Default.Share
+            )
+        }
+
+        if (err != null) {
+            Spacer(Modifier.height(12.dp))
+            Text(err!!, color = accentRed, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        }
+
+        Spacer(Modifier.height(24.dp))
+
+        if (loading) {
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = accentRed)
+            }
+        } else {
+            Button(
+                onClick = {
+                    err = null
+                    val p = pass.trim()
+                    if (signUp) {
+                        val u = username.trim()
+                        val e = email.trim()
+                        if (u.isEmpty()) {
+                            err = "Username zaroori hai."
+                            return@Button
+                        }
+                        if (!e.contains("@")) {
+                            err = "Valid Email dalein."
+                            return@Button
+                        }
+                        if (p.length < 6) {
+                            err = "Password kam se kam 6 akshar ka hona chahiye."
+                            return@Button
+                        }
+                        loading = true
+                        val fullName = "${firstName.trim()} ${lastName.trim()}".trim().ifEmpty { u }
+                        auth.createUserWithEmailAndPassword(e, p)
+                            .addOnSuccessListener { r ->
+                                r.user?.uid?.let { uid ->
+                                    db.collection("users").document(uid).set(
+                                        mapOf(
+                                            "uid" to uid,
+                                            "firstName" to firstName.trim(),
+                                            "lastName" to lastName.trim(),
+                                            "name" to fullName,
+                                            "username" to u,
+                                            "usernameLower" to u.lowercase(),
+                                            "phone" to mobile.trim(),
+                                            "email" to e,
+                                            "referralCode" to referral.trim(),
+                                            "coins" to 0L,
+                                            "deposit" to 0L,
+                                            "winning" to 0L,
+                                            "bonus" to 0L,
+                                            "isAdmin" to false
+                                        )
+                                    )
+                                }
+                                loading = false
+                            }
+                            .addOnFailureListener {
+                                loading = false
+                                err = it.localizedMessage
+                            }
+                    } else {
+                        val uInput = username.trim()
+                        if (uInput.isEmpty() || p.length < 6) {
+                            err = "Sahi Username/Email aur 6+ akshar ka Password dalein."
+                            return@Button
+                        }
+                        loading = true
+                        if (uInput.contains("@")) {
+                            auth.signInWithEmailAndPassword(uInput, p)
+                                .addOnSuccessListener { loading = false }
+                                .addOnFailureListener {
+                                    loading = false
+                                    err = it.localizedMessage
+                                }
+                        } else {
+                            db.collection("users")
+                                .whereEqualTo("usernameLower", uInput.lowercase())
+                                .limit(1)
+                                .get()
+                                .addOnSuccessListener { snap ->
+                                    val foundEmail = snap.documents.firstOrNull()?.getString("email")
+                                    if (foundEmail.isNullOrEmpty()) {
+                                        loading = false
+                                        err = "Username nahi mila. Apna Username ya Email check karein."
+                                    } else {
+                                        auth.signInWithEmailAndPassword(foundEmail, p)
+                                            .addOnSuccessListener { loading = false }
+                                            .addOnFailureListener {
+                                                loading = false
+                                                err = it.localizedMessage
+                                            }
+                                    }
+                                }
+                                .addOnFailureListener {
+                                    loading = false
+                                    err = "Login mein dikkat aayi, apna Email daal kar try karein."
+                                }
+                        }
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(containerColor = accentRed)
+            ) {
+                Text(
+                    text = if (signUp) "Sign Up" else "Login",
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(1.dp)
+                    .background(Color(0xFF27272A))
+            )
+            Text(
+                "  OR  ",
+                color = Color(0xFF71717A),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(1.dp)
+                    .background(Color(0xFF27272A))
+            )
+        }
+
+        Spacer(Modifier.height(18.dp))
+
+        OutlinedButton(
+            onClick = {
+                signUp = !signUp
+                err = null
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
+            shape = CircleShape,
+            border = BorderStroke(1.5.dp, accentRed),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = bgBlack)
+        ) {
+            if (!signUp) {
+                Text(
+                    "Create new account",
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            } else {
+                Text("Already have an account? ", color = Color.White, fontSize = 14.sp)
+                Text(
+                    "Login",
+                    color = accentRed,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+
+    if (showResetDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetDialog = false },
+            containerColor = Color(0xFF141417),
+            title = { Text("Reset Password", color = Color.White, fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Text(
+                        "Apna registered Email dalein, reset link aapki Gmail par bhej diya jayega:",
+                        color = mutedGray,
+                        fontSize = 13.sp
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = resetEmail,
+                        onValueChange = { resetEmail = it },
+                        label = { Text("Registered Email") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (resetMsg != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(resetMsg!!, color = Color(0xFF22C55E), fontSize = 12.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val re = resetEmail.trim()
+                        if (re.contains("@")) {
+                            auth.sendPasswordResetEmail(re)
+                                .addOnSuccessListener {
+                                    resetMsg = "Password reset link bhej diya gaya hai! Apna Gmail check karein."
+                                }
+                                .addOnFailureListener {
+                                                            resetMsg = it.localizedMessage
+                                }
+                        } else {
+                            resetMsg = "Sahi Email dalein."
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = accentRed)
+                ) {
+                    Text("SEND LINK", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetDialog = false }) {
+                    Text("CLOSE", color = mutedGray)
+                }
+            }
+        )
+    }
+}
