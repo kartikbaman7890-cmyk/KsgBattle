@@ -9,21 +9,16 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Extract project, Firebase & App Icon
+      - name: Setup Project & Launcher Icon
         run: |
           unzip -q KsgBattle_Phone_Build_Package.zip -d project
           sed -i -E 's/(minSdk(Version)?[[:space:]]*=?[[:space:]]*)"?[0-9]+"?/\124/g' project/app/build.gradle* 2>/dev/null || true
@@ -35,58 +30,52 @@ jobs:
           cp -f MainActivity.kt AdminScreen.kt project/app/src/main/java/com/ksgbattle/app/
           python3 -c "import PIL" 2>/dev/null || python3 -m pip install -q --break-system-packages pillow || python3 -m pip install -q pillow
           python3 - << 'EOF'
-          import pathlib
+          import pathlib, shutil
           from PIL import Image
 
           rg = pathlib.Path("project/build.gradle.kts")
-          if rg.exists():
-              t = rg.read_text()
-              if "com.google.gms.google-services" not in t and "plugins {" in t:
-                  rg.write_text(t.replace("plugins {", 'plugins {\n    id("com.google.gms.google-services") version "4.4.2" apply false', 1))
+          if rg.exists() and "google-services" not in rg.read_text():
+              rg.write_text(rg.read_text().replace("plugins {", 'plugins {\n    id("com.google.gms.google-services") version "4.4.2" apply false', 1))
 
           ag = pathlib.Path("project/app/build.gradle.kts")
           if ag.exists():
               t = ag.read_text()
-              if "com.google.gms.google-services" not in t and "plugins {" in t:
+              if "google-services" not in t:
                   t = t.replace("plugins {", 'plugins {\n    id("com.google.gms.google-services")', 1)
-              if "firebase-bom" not in t and "dependencies {" in t:
+              if "firebase-bom" not in t:
                   t = t.replace("dependencies {", 'dependencies {\n    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))\n    implementation("com.google.firebase:firebase-auth-ktx")\n    implementation("com.google.firebase:firebase-firestore-ktx")', 1)
               ag.write_text(t)
 
-          res = pathlib.Path("project/app/src/main/res")
-          (res / "drawable").mkdir(parents=True, exist_ok=True)
           img = None
           for p in sorted(pathlib.Path(".").rglob("*")):
-              if not p.is_file() or any(part in [".git", "project", ".github"] for part in p.parts):
-                  continue
-              if p.suffix.lower() in [".kt", ".json", ".md", ".zip", ".yml", ".yaml"]:
-                  continue
-              try:
-                  cand = Image.open(p).convert("RGBA")
-                  if cand.width >= 64 and cand.height >= 64:
-                      img = cand
-                      print("Found logo:", p)
-                      break
-              except Exception:
-                  pass
+              if p.is_file() and not any(x in p.parts for x in [".git", "project", ".github"]) and p.suffix.lower() not in [".kt", ".json", ".md", ".zip", ".yml", ".yaml"]:
+                  try:
+                      c = Image.open(p).convert("RGBA")
+                      if c.width >= 64 and c.height >= 64:
+                          img = c
+                          print("Using logo:", p)
+                          break
+                  except Exception:
+                      pass
 
-          assert img is not None, "No valid logo image found in repo"
-          img.resize((512, 512)).save(res / "drawable/ksg_logo.png")
-          for p in res.glob("mipmap-*/*ic_launcher*"):
+          assert img is not None, "Logo image not found"
+          res = pathlib.Path("project/app/src/main/res")
+          for d in res.glob("mipmap-anydpi*"):
+              shutil.rmtree(d, ignore_errors=True)
+          for p in res.rglob("*ic_launcher*"):
               p.unlink(missing_ok=True)
-          for folder, sz in [("mipmap-mdpi", 48), ("mipmap-hdpi", 72), ("mipmap-xhdpi", 96), ("mipmap-xxhdpi", 144), ("mipmap-xxxhdpi", 192)]:
-              d = res / folder
+          (res / "drawable").mkdir(parents=True, exist_ok=True)
+          img.resize((512, 512)).save(res / "drawable/ksg_logo.png")
+          for f, sz in [("mipmap-mdpi", 48), ("mipmap-hdpi", 72), ("mipmap-xhdpi", 96), ("mipmap-xxhdpi", 144), ("mipmap-xxxhdpi", 192)]:
+              d = res / f
               d.mkdir(parents=True, exist_ok=True)
-              resized = img.resize((sz, sz))
-              resized.save(d / "ic_launcher.png")
-              resized.save(d / "ic_launcher_round.png")
+              r = img.resize((sz, sz))
+              r.save(d / "ic_launcher.png")
+              r.save(d / "ic_launcher_round.png")
           EOF
 
-      - name: Build APK
-        run: gradle -p project :app:assembleDebug
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - run: gradle -p project :app:assembleDebug
+      - uses: actions/upload-artifact@v4
         with:
           name: KSG-BATTLE-APK
           path: project/app/build/outputs/apk/debug/app-debug.apk
