@@ -56,23 +56,30 @@ jobs:
           res = pathlib.Path("project/app/src/main/res")
           (res / "drawable").mkdir(parents=True, exist_ok=True)
           img = None
-          for p in sorted(pathlib.Path(".").iterdir()):
-              if p.is_file() and p.suffix.lower() in [".png", ".jpg", ".jpeg", ".webp"]:
-                  try:
-                      img = Image.open(p).convert("RGBA")
+          for p in sorted(pathlib.Path(".").rglob("*")):
+              if not p.is_file() or any(part in [".git", "project", ".github"] for part in p.parts):
+                  continue
+              if p.suffix.lower() in [".kt", ".json", ".md", ".zip", ".yml", ".yaml"]:
+                  continue
+              try:
+                  cand = Image.open(p).convert("RGBA")
+                  if cand.width >= 64 and cand.height >= 64:
+                      img = cand
+                      print("Found logo:", p)
                       break
-                  except Exception:
-                      img = None
-          if img is not None:
-              img.resize((512, 512)).save(res / "drawable/ksg_logo.png")
-              for p in res.glob("mipmap-*/*ic_launcher*"):
-                  p.unlink(missing_ok=True)
-              for folder, sz in [("mipmap-mdpi", 48), ("mipmap-hdpi", 72), ("mipmap-xhdpi", 96), ("mipmap-xxhdpi", 144), ("mipmap-xxxhdpi", 192)]:
-                  d = res / folder
-                  d.mkdir(parents=True, exist_ok=True)
-                  resized = img.resize((sz, sz))
-                  resized.save(d / "ic_launcher.png")
-                  resized.save(d / "ic_launcher_round.png")
+              except Exception:
+                  pass
+
+          assert img is not None, "No valid logo image found in repo"
+          img.resize((512, 512)).save(res / "drawable/ksg_logo.png")
+          for p in res.glob("mipmap-*/*ic_launcher*"):
+              p.unlink(missing_ok=True)
+          for folder, sz in [("mipmap-mdpi", 48), ("mipmap-hdpi", 72), ("mipmap-xhdpi", 96), ("mipmap-xxhdpi", 144), ("mipmap-xxxhdpi", 192)]:
+              d = res / folder
+              d.mkdir(parents=True, exist_ok=True)
+              resized = img.resize((sz, sz))
+              resized.save(d / "ic_launcher.png")
+              resized.save(d / "ic_launcher_round.png")
           EOF
 
       - name: Build APK
