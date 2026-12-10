@@ -1017,118 +1017,281 @@ private fun WalletPage(profile: UserProfile, uid: String, db: FirebaseFirestore)
                 }
             onDispose { reg.remove() }
         }
-                Column(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardBlue).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                if (isWithdrawMode) "WITHDRAW WINNINGS (MIN ₹50)" else "UPI DEPOSIT REQUEST",
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp
-            )
+                        var selectedPackAmt by remember { mutableStateOf<Long?>(null) }
 
-            if (!isWithdrawMode) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Navy).padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("PAY TO THIS UPI ID:", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Text(myUpiId, color = Gold, fontSize = 14.sp, fontWeight = FontWeight.Black)
-                    }
-                    Button(
-                        onClick = {
-                            clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(myUpiId))
-                            Toast.makeText(context, "UPI ID Copied!", Toast.LENGTH_SHORT).show()
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = DividerPurple),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-                    ) { Text("COPY", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
-                }
-            }
-
-            OutlinedTextField(
-                value = amountInput,
-                onValueChange = { amountInput = it },
-                label = { Text("Enter Amount (₹)", color = Muted) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Pink,
-                    unfocusedBorderColor = DividerPurple,
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White
+        if (isWithdrawMode) {
+            Column(
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardBlue).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("WITHDRAW WINNINGS (MIN ₹50)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                OutlinedTextField(
+                    value = amountInput,
+                    onValueChange = { amountInput = it },
+                    label = { Text("Enter Amount (₹)", color = Muted) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Pink, unfocusedBorderColor = DividerPurple, focusedTextColor = Color.White, unfocusedTextColor = Color.White)
                 )
-            )
-
-            if (!isWithdrawMode) {
+                OutlinedTextField(
+                    value = utrOrUpiInput,
+                    onValueChange = { utrOrUpiInput = it },
+                    label = { Text("Your UPI ID (e.g. name@upi)", color = Muted) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Pink, unfocusedBorderColor = DividerPurple, focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+                )
                 Button(
                     onClick = {
                         val amt = amountInput.toLongOrNull() ?: 0L
-                        val uriStr = if (amt > 0L) "upi://pay?pa=$myUpiId&pn=KSG%20Battle&am=$amt&cu=INR" else "upi://pay?pa=$myUpiId&pn=KSG%20Battle&cu=INR"
-                        try {
-                            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(uriStr))
-                            context.startActivity(android.content.Intent.createChooser(intent, "Pay with UPI"))
-                        } catch (e: Exception) {
-                            Toast.makeText(context, "UPI App nahi mila, UPI ID copy karke pay karein", Toast.LENGTH_LONG).show()
+                        if (amt <= 0L || utrOrUpiInput.isBlank()) {
+                            Toast.makeText(context, "Enter valid amount and UPI ID", Toast.LENGTH_SHORT).show()
+                            return@Button
+                        }
+                        if (amt > profile.winning) {
+                            Toast.makeText(context, "Insufficient Winning Balance", Toast.LENGTH_SHORT).show()
+                            return@Button
+                        }
+                        db.collection("wallet_requests").add(
+                            mapOf("userId" to uid, "userName" to profile.name, "type" to "WITHDRAW", "amount" to amt, "details" to utrOrUpiInput.trim(), "status" to "PENDING")
+                        ).addOnSuccessListener {
+                            amountInput = ""
+                            utrOrUpiInput = ""
+                            Toast.makeText(context, "Withdrawal Request Sent!", Toast.LENGTH_SHORT).show()
                         }
                     },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = VerifiedGreen),
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Pink),
                     shape = RoundedCornerShape(10.dp)
-                ) { Text("PAY VIA UPI APP (GPAY / PHONEPE / PAYTM)", color = Color.Black, fontWeight = FontWeight.Black, fontSize = 12.sp) }
+                ) { Text("SUBMIT WITHDRAWAL", color = Color.White, fontWeight = FontWeight.Black) }
             }
-                        OutlinedTextField(
-                value = utrOrUpiInput,
-                onValueChange = { utrOrUpiInput = it },
-                label = { Text(if (isWithdrawMode) "Your UPI ID (e.g. name@upi)" else "12-Digit UPI UTR / Ref No.", color = Muted) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Pink,
-                    unfocusedBorderColor = DividerPurple,
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White
-                )
+        } else {
+            val rechargePacks = listOf(
+                Triple(20L, "20 INR = 20 Coins", false),
+                Triple(30L, "30 INR = 30 Coins", false),
+                Triple(40L, "40 INR = 40 Coins", false),
+                Triple(50L, "50 INR = 50 Coins", false),
+                Triple(70L, "70 INR = 70 Coins", false),
+                Triple(80L, "80 INR = 80 Coins", false),
+                Triple(100L, "100 INR = 100 Coins", false),
+                Triple(120L, "120 INR = 120 Coins", false),
+                Triple(150L, "150 INR = 150 Coins", false),
+                Triple(180L, "Get 180 Coins", false),
+                Triple(200L, "200 INR = 200 Coins", true),
+                Triple(250L, "250 INR = 250 Coins", true),
+                Triple(300L, "300 INR = 300 Coins", true),
+                Triple(350L, "350 INR = 350 Coins", true),
+                Triple(400L, "400 INR = 400 Coins", true),
+                Triple(450L, "450 INR = 450 Coins", true),
+                Triple(500L, "Get 500 Coins + VIP Bonus", true)
+            )
+                        Text(
+                text = "Select Recharge Amount",
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold
             )
 
-            Button(
-                onClick = {
-                    val amt = amountInput.toLongOrNull() ?: 0L
-                    if (amt <= 0L || utrOrUpiInput.isBlank()) {
-                        Toast.makeText(context, "Enter valid amount and details", Toast.LENGTH_SHORT).show()
-                        return@Button
+            rechargePacks.forEach { (amt, subtitle, hasGoldRing) ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.White)
+                        .clickable {
+                            selectedPackAmt = amt
+                            val uriStr = "upi://pay?pa=$myUpiId&pn=KSG%20Battle&am=$amt&cu=INR"
+                            try {
+                                val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(uriStr))
+                                context.startActivity(android.content.Intent.createChooser(intent, "Pay ₹$amt via UPI"))
+                            } catch (_: Exception) {
+                                Toast.makeText(context, "UPI App nahi mila, popup se UPI ID copy karke pay karein", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(Color.White)
+                            .then(
+                                if (hasGoldRing) Modifier.border(2.dp, Color(0xFFFFD600), CircleShape)
+                                else Modifier
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        androidx.compose.foundation.Canvas(modifier = Modifier.size(28.dp)) {
+                            val w = size.width
+                            val h = size.height
+                            val orangePath = androidx.compose.ui.graphics.Path().apply {
+                                moveTo(w * 0.26f, h * 0.14f)
+                                lineTo(w * 0.64f, h * 0.50f)
+                                lineTo(w * 0.22f, h * 0.86f)
+                                close()
+                            }
+                            val greenPath = androidx.compose.ui.graphics.Path().apply {
+                                moveTo(w * 0.44f, h * 0.14f)
+                                lineTo(w * 0.82f, h * 0.50f)
+                                lineTo(w * 0.40f, h * 0.86f)
+                                close()
+                            }
+                            drawPath(orangePath, color = Color(0xFFF57C00))
+                            drawPath(greenPath, color = Color(0xFF1B8A3D))
+                        }
                     }
-                    if (isWithdrawMode && amt > profile.winning) {
-                        Toast.makeText(context, "Insufficient Winning Balance", Toast.LENGTH_SHORT).show()
-                        return@Button
-                    }
-                    db.collection("wallet_requests").add(
-                        mapOf(
-                            "userId" to uid,
-                            "userName" to profile.name,
-                            "type" to if (isWithdrawMode) "WITHDRAW" else "DEPOSIT",
-                            "amount" to amt,
-                            "details" to utrOrUpiInput.trim(),
-                            "status" to "PENDING"
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "UPI PAY",
+                            color = if (amt == 500L) Color(0xFFD32F2F) else Color(0xFF1A1A1A),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.ExtraBold
                         )
-                    ).addOnSuccessListener {
-                        amountInput = ""
-                        utrOrUpiInput = ""
-                        Toast.makeText(context, "Request Sent! Admin (7890) se approve hone par coins add honge.", Toast.LENGTH_LONG).show()
-                    }.addOnFailureListener { e ->
-                        Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = subtitle,
+                            color = if (hasGoldRing) Color(0xFF2E7D32) else Color(0xFF757575),
+                            fontSize = 12.sp,
+                            fontWeight = if (hasGoldRing) FontWeight.SemiBold else FontWeight.Normal
+                        )
+                    }
+
+                    Button(
+                        onClick = {
+                            selectedPackAmt = amt
+                            val uriStr = "upi://pay?pa=$myUpiId&pn=KSG%20Battle&am=$amt&cu=INR"
+                            try {
+                                val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(uriStr))
+                                context.startActivity(android.content.Intent.createChooser(intent, "Pay ₹$amt via UPI"))
+                            } catch (_: Exception) {
+                                Toast.makeText(context, "UPI App nahi mila, popup se UPI ID copy karke pay karein", Toast.LENGTH_LONG).show()
+                            }
+                        },
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6200EE)),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = "₹$amt",
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+                        Box(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0xFFE8F5E9))
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = androidx.compose.material.icons.Icons.Default.Lock,
+                        contentDescription = null,
+                        tint = Color(0xFF1B8A3D),
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = "100% Secure UPI Payment",
+                        color = Color(0xFF1B8A3D),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        selectedPackAmt?.let { packAmt ->
+            AlertDialog(
+                onDismissRequest = { selectedPackAmt = null },
+                containerColor = CardBlue,
+                title = {
+                    Text(
+                        text = "Submit ₹$packAmt Payment UTR",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "UPI ID: $myUpiId",
+                            color = Gold,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clickable {
+                                clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(myUpiId))
+                                Toast.makeText(context, "UPI ID Copied!", Toast.LENGTH_SHORT).show()
+                            }
+                        )
+                        Text(
+                            text = "Payment karne ke baad 12-digit UTR / Ref No. neeche daalein (UPI ID tap karke copy kar sakte hain):",
+                            color = Muted,
+                            fontSize = 12.sp
+                                                    OutlinedTextField(
+                            value = utrOrUpiInput,
+                            onValueChange = { utrOrUpiInput = it },
+                            label = { Text("12-Digit UPI UTR / Ref No.", color = Muted) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Pink,
+                                unfocusedBorderColor = DividerPurple,
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White
+                            )
+                        )
                     }
                 },
-                modifier = Modifier.fillMaxWidth().height(46.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Pink),
-                shape = RoundedCornerShape(10.dp)
-            ) {
-                Text(if (isWithdrawMode) "SUBMIT WITHDRAWAL" else "SUBMIT DEPOSIT REQUEST", color = Color.White, fontWeight = FontWeight.Black)
-            }
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            if (utrOrUpiInput.isBlank()) {
+                                Toast.makeText(context, "Enter 12-Digit UTR Number", Toast.LENGTH_SHORT).show()
+                                return@Button
+                            }
+                            db.collection("wallet_requests").add(
+                                mapOf(
+                                    "userId" to uid,
+                                    "userName" to profile.name,
+                                    "type" to "DEPOSIT",
+                                    "amount" to packAmt,
+                                    "details" to utrOrUpiInput.trim(),
+                                    "status" to "PENDING"
+                                )
+                            ).addOnSuccessListener {
+                                utrOrUpiInput = ""
+                                selectedPackAmt = null
+                                Toast.makeText(context, "₹$packAmt Request Sent! Admin approval ke baad coins add honge.", Toast.LENGTH_LONG).show()
+                            }.addOnFailureListener { e ->
+                                Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Pink)
+                    ) {
+                        Text("SUBMIT", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { selectedPackAmt = null }) {
+                        Text("CANCEL", color = Muted)
+                    }
                 }
+            )
+                    }
+                    
                         if (myRequests.isNotEmpty()) {
             Text("MY WALLET REQUESTS", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             myRequests.forEach { r ->
