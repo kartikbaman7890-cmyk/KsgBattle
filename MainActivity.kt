@@ -1240,7 +1240,9 @@ private fun WalletPage(profile: UserProfile, uid: String, db: FirebaseFirestore)
                             text = "Payment karne ke baad 12-digit UTR / Ref No. neeche daalein (UPI ID tap karke copy kar sakte hain):",
                             color = Muted,
                             fontSize = 12.sp
-                                                    OutlinedTextField(
+                                                                            )
+                        OutlinedTextField(
+                            
                             value = utrOrUpiInput,
                             onValueChange = { utrOrUpiInput = it },
                             label = { Text("12-Digit UPI UTR / Ref No.", color = Muted) },
