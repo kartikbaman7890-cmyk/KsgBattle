@@ -1,278 +1,221 @@
 package com.ksgbattle.app
 
+import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.firebase.firestore.FirebaseFirestore
 
-private data class AdminReg(
-    val id: String = "",
-    val tournamentTitle: String = "",
-    val userName: String = "",
-    val userEmail: String = "",
-    val inGameId: String = "",
-    val mode: String = ""
-)
-
 @Composable
-internal fun AdminPanelScreen(
-    db: FirebaseFirestore,
-    tournaments: List<Tournament>,
-    onBack: () -> Unit
-) {
-    var tab by remember { mutableStateOf(0) }
-    var regs by remember { mutableStateOf<List<AdminReg>>(emptyList()) }
-    var editTarget by remember { mutableStateOf<Tournament?>(null) }
-    var deleteTarget by remember { mutableStateOf<Tournament?>(null) }
-
-    DisposableEffect(Unit) {
-        val listener = db.collection("registrations").addSnapshotListener { snap, _ ->
-            if (snap != null) {
-                regs = snap.documents.map { d ->
-                    AdminReg(
-                        id = d.id,
-                        tournamentTitle = d.getString("tournamentTitle") ?: "Match",
-                        userName = d.getString("userName") ?: "Player",
-                        userEmail = d.getString("userEmail") ?: "",
-                        inGameId = d.getString("inGameId") ?: "",
-                        mode = d.getString("mode") ?: ""
-                    )
-                }
-            }
-        }
-        onDispose { listener.remove() }
-    }
-
-    ScreenColumn {
-        Row(
-            Modifier.fillMaxWidth().padding(top = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column {
-                Text("Admin Panel", fontSize = 24.sp, fontWeight = FontWeight.Black, color = Color.White)
-                Text("Manage matches, Room ID & players", color = Muted, fontSize = 12.sp)
-            }
-            OutlinedButton(onClick = onBack) { Text("EXIT", color = Pink, fontWeight = FontWeight.Bold) }
-        }
-AdminWalletRequestsSection()
-AdminSendWinningSection()
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Create Match", "Manage (${tournaments.size})", "Players (${regs.size})").forEachIndexed { idx, label ->
-                val active = tab == idx
-                Box(
-                    Modifier
-                        .background(if (active) Pink else CardBlue, RoundedCornerShape(20.dp))
-                        .clickable { tab = idx }
-                        .padding(horizontal = 14.dp, vertical = 8.dp)
-                ) {
-                    Text(label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
-            }
-        }
-
-        when (tab) {
-            0 -> CreateMatchSection(db)
-            1 -> ManageMatchesSection(
-                tournaments = tournaments,
-                onEdit = { editTarget = it },
-                onDelete = { deleteTarget = it }
-            )
-            2 -> PlayersListSection(regs)
-        }
-        Spacer(Modifier.height(20.dp))
-    }
-
-    editTarget?.let { t ->
-        EditRoomDialog(
-            tournament = t,
-            onDismiss = { editTarget = null },
-            onSave = { rId, rPass, slots, status ->
-                db.collection("tournaments").document(t.id).update(
-                    mapOf("roomId" to rId, "roomPass" to rPass, "slots" to slots, "status" to status)
-                )
-                editTarget = null
-            }
-        )
-    }
-
-    deleteTarget?.let { t ->
-        AlertDialog(
-            onDismissRequest = { deleteTarget = null },
-            title = { Text("Delete Tournament?") },
-            text = { Text("Remove '${t.title}' permanently?") },
-            confirmButton = {
-                TextButton(onClick = {
-                    db.collection("tournaments").document(t.id).delete()
-                    deleteTarget = null
-                }) { Text("DELETE", color = Pink, fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("CANCEL") } }
-        )
-    }
-}
-
-@Composable
-private fun CreateMatchSection(db: FirebaseFirestore) {
+internal fun AdminPanelScreen(db: FirebaseFirestore, tournaments: List<Tournament>, onClose: () -> Unit) {
+    val context = LocalContext.current
+    var adminTab by remember { mutableStateOf(0) }
     var title by remember { mutableStateOf("") }
     var game by remember { mutableStateOf("FREE FIRE") }
     var mode by remember { mutableStateOf("Solo") }
     var time by remember { mutableStateOf("Today, 8:00 PM") }
-    var prize by remember { mutableStateOf("₹1,000") }
+    var prize by remember { mutableStateOf("₹500") }
     var entryFee by remember { mutableStateOf("Free") }
-    var slots by remember { mutableStateOf("0/100 slots") }
-    var msg by remember { mutableStateOf<String?>(null) }
 
-    Panel {
-        Text("NEW TOURNAMENT DETAILS", color = Pink, fontWeight = FontWeight.Black, fontSize = 11.sp)
-        OutlinedTextField(title, { title = it; msg = null }, label = { Text("Match Title (e.g. Sunday Mega Cup)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    var requests by remember { mutableStateOf<List<WalletRequest>>(emptyList()) }
+    var editingRoomFor by remember { mutableStateOf<Tournament?>(null) }
+    var newRoomId by remember { mutableStateOf("") }
+    var newRoomPass by remember { mutableStateOf("") }
 
-        Text("Game", color = Muted, fontSize = 11.sp)
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("FREE FIRE", "BGMI", "CALL OF DUTY").forEach { g ->
-                Box(
-                    Modifier.background(if (game == g) Pink else Color(0xFF0E1A31), RoundedCornerShape(8.dp))
-                        .clickable { game = g }.padding(horizontal = 12.dp, vertical = 7.dp)
-                ) { Text(g, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+    DisposableEffect(Unit) {
+        val reg = db.collection("wallet_requests").whereEqualTo("status", "PENDING")
+            .addSnapshotListener { s, _ ->
+                if (s != null) {
+                    requests = s.documents.map { d ->
+                        WalletRequest(
+                            id = d.id,
+                            userId = d.getString("userId") ?: "",
+                            userName = d.getString("userName") ?: "Player",
+                            type = d.getString("type") ?: "DEPOSIT",
+                            amount = d.getLong("amount") ?: 0L,
+                            details = d.getString("details") ?: "",
+                            status = d.getString("status") ?: "PENDING"
+                        )
+                    }
+                }
             }
+        onDispose { reg.remove() }
+    }
+
+    Column(modifier = Modifier.fillMaxSize().background(Navy).padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onClose) { Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White) }
+            Text("KSG ADMIN PANEL (7890)", color = Gold, fontSize = 18.sp, fontWeight = FontWeight.Black)
         }
 
-        Text("Mode", color = Muted, fontSize = 11.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Solo", "Duo", "Squad").forEach { m ->
-                Box(
-                    Modifier.background(if (mode == m) Pink else Color(0xFF0E1A31), RoundedCornerShape(8.dp))
-                        .clickable { mode = m }.padding(horizontal = 14.dp, vertical = 7.dp)
-                ) { Text(m, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
-            }
+            Button(
+                onClick = { adminTab = 0 },
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = if (adminTab == 0) Pink else CardBlue)
+            ) { Text("MATCHES (${tournaments.size})", color = Color.White, fontSize = 12.sp) }
+
+            Button(
+                onClick = { adminTab = 1 },
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = if (adminTab == 1) Pink else CardBlue)
+            ) { Text("WALLET (${requests.size})", color = Color.White, fontSize = 12.sp) }
         }
 
-        OutlinedTextField(time, { time = it }, label = { Text("Match Time") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(prize, { prize = it }, label = { Text("Prize Pool (e.g. ₹1,000)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(entryFee, { entryFee = it }, label = { Text("Entry Fee (e.g. Free or ₹20)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(slots, { slots = it }, label = { Text("Slots (e.g. 0/100 slots)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Spacer(modifier = Modifier.height(12.dp))
 
-        if (msg != null) Text(msg!!, color = Color(0xFF64D98B), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-
-        ActionButton("PUBLISH TOURNAMENT LIVE") {
-            if (title.isBlank()) {
-                msg = "Please enter a match title first."
-                return@ActionButton
-            }
-            val data = mapOf(
-                "title" to title.trim(),
-                "game" to game,
-                "mode" to mode,
-                "time" to time.trim(),
-                "prize" to prize.trim(),
-                "entryFee" to entryFee.trim(),
-                "slots" to slots.trim(),
-                "roomId" to "Unlocks 15m before match",
-                "roomPass" to "Hidden",
-                "status" to "LIVE"
-            )
-            db.collection("tournaments").add(data)
-            title = ""
-            msg = "Tournament published! Players can see it now."
-        }
-    }
-}
-
-@Composable
-private fun ManageMatchesSection(
-    tournaments: List<Tournament>,
-    onEdit: (Tournament) -> Unit,
-    onDelete: (Tournament) -> Unit
-) {
-    if (tournaments.isEmpty()) {
-        Panel { Text("No active tournaments found.", color = Muted) }
-    } else {
-        tournaments.forEach { t ->
-            Panel {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(t.title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Text("${t.game} • ${t.mode} •${t.time}", color = Muted, fontSize = 12.sp)
+        Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (adminTab == 0) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(CardBlue).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("PUBLISH NEW TOURNAMENT", color = Gold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Match Title", color = Muted) }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Pink, unfocusedBorderColor = DividerPurple))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(value = game, onValueChange = { game = it }, label = { Text("Game", color = Muted) }, singleLine = true, modifier = Modifier.weight(1f), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Pink, unfocusedBorderColor = DividerPurple))
+                        OutlinedTextField(value = mode, onValueChange = { mode = it }, label = { Text("Mode", color = Muted) }, singleLine = true, modifier = Modifier.weight(1f), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Pink, unfocusedBorderColor = DividerPurple))
                     }
-                    Text(t.status, color = Color(0xFF64D98B), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                }
-                Text("Room ID: ${t.roomId}", color = Pink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text("Password: ${t.roomPass}  •  Slots: ${t.slots}", color = Muted, fontSize = 12.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(value = prize, onValueChange = { prize = it }, label = { Text("Prize", color = Muted) }, singleLine = true, modifier = Modifier.weight(1f), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Pink, unfocusedBorderColor = DividerPurple))
+                        OutlinedTextField(value = entryFee, onValueChange = { entryFee = it }, label = { Text("Entry", color = Muted) }, singleLine = true, modifier = Modifier.weight(1f), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Pink, unfocusedBorderColor = DividerPurple))
+                    }
+                    OutlinedTextField(value = time, onValueChange = { time = it }, label = { Text("Match Time", color = Muted) }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Pink, unfocusedBorderColor = DividerPurple))
+
                     Button(
-                        onClick = { onEdit(t) },
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = Pink),
-                        shape = RoundedCornerShape(7.dp)
-                    ) { Text("UPDATE ROOM / STATUS", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
-                    OutlinedButton(onClick = { onDelete(t) }) { Text("DELETE", color = Pink, fontSize = 11.sp) }
+                        onClick = {
+                            if (title.isBlank()) return@Button
+                            db.collection("tournaments").add(
+                                mapOf(
+                                    "title" to title.trim(),
+                                    "game" to game.trim().uppercase(),
+                                    "mode" to mode.trim(),
+                                    "time" to time.trim(),
+                                    "prize" to prize.trim(),
+                                    "entryFee" to entryFee.trim(),
+                                    "slots" to "0/48 slots",
+                                    "roomId" to "Unlocks 15m before match",
+                                    "roomPass" to "Hidden",
+                                    "status" to "LIVE"
+                                )
+                            )
+                            title = ""
+                            Toast.makeText(context, "Tournament Published!", Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Pink)
+                    ) { Text("PUBLISH MATCH", color = Color.White, fontWeight = FontWeight.Black) }
+                }
+
+                tournaments.forEach { t ->
+                    Column(
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(CardBlue).padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text("${t.title} (${t.game})", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Room ID: ${t.roomId} | Pass: ${t.roomPass}", color = VerifiedGreen, fontSize = 12.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { editingRoomFor = t; newRoomId = t.roomId; newRoomPass = t.roomPass },
+                                colors = ButtonDefaults.buttonColors(containerColor = DividerPurple),
+                                modifier = Modifier.weight(1f)
+                            ) { Text("SET ROOM ID/PASS", color = Color.White, fontSize = 11.sp) }
+
+                            IconButton(onClick = { db.collection("tournaments").document(t.id).delete() }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Pink)
+                            }
+                        }
+                    }
+                }
+            } else {
+                if (requests.isEmpty()) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(CardBlue).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text("No Pending Requests", color = Gold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text("All deposit and withdrawal requests are cleared.", color = Color.White, fontSize = 13.sp)
+                    }
+                } else {
+                    requests.forEach { r ->
+                        Column(
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(CardBlue).padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("${r.type}: ₹${r.amount} — ${r.userName}", color = Gold, fontWeight = FontWeight.Bold)
+                            Text("Details: ${r.details}", color = Color.White, fontSize = 12.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = {
+                                        val userRef = db.collection("users").document(r.userId)
+                                        db.runTransaction { tx ->
+                                            val snap = tx.get(userRef)
+                                            val curCoins = snap.getLong("coins") ?: 0L
+                                            val curDep = snap.getLong("deposit") ?: 0L
+                                            val curWin = snap.getLong("winning") ?: 0L
+                                            if (r.type == "DEPOSIT") {
+                                                tx.update(userRef, mapOf("coins" to curCoins + r.amount, "deposit" to curDep + r.amount))
+                                            } else {
+                                                tx.update(userRef, mapOf("coins" to (curCoins - r.amount).coerceAtLeast(0L), "winning" to (curWin - r.amount).coerceAtLeast(0L)))
+                                            }
+                                            tx.update(db.collection("wallet_requests").document(r.id), "status", "APPROVED")
+                                        }
+                                        Toast.makeText(context, "Approved!", Toast.LENGTH_SHORT).show()
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = VerifiedGreen),
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("APPROVE", color = Color.Black, fontWeight = FontWeight.Bold) }
+
+                                Button(
+                                    onClick = { db.collection("wallet_requests").document(r.id).update("status", "REJECTED") },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Pink),
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("REJECT", color = Color.White, fontWeight = FontWeight.Bold) }
+                            }
+                        }
+                    }
                 }
             }
         }
     }
-}
 
-@Composable
-private fun EditRoomDialog(
-    tournament: Tournament,
-    onDismiss: () -> Unit,
-    onSave: (String, String, String, String) -> Unit
-) {
-    var rId by remember { mutableStateOf(tournament.roomId) }
-    var rPass by remember { mutableStateOf(tournament.roomPass) }
-    var slots by remember { mutableStateOf(tournament.slots) }
-    var status by remember { mutableStateOf(tournament.status) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Update ${tournament.title}") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(rId, { rId = it }, label = { Text("Room ID") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(rPass, { rPass = it }, label = { Text("Room Password") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(slots, { slots = it }, label = { Text("Slots (e.g. 64/100 slots)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("LIVE", "UPCOMING", "COMPLETED").forEach { st ->
-                        Box(
-                            Modifier.background(if (status == st) Pink else CardBlue, RoundedCornerShape(6.dp))
-                                .clickable { status = st }.padding(horizontal = 8.dp, vertical = 6.dp)
-                        ) { Text(st, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
-                    }
+    editingRoomFor?.let { target ->
+        AlertDialog(
+            onDismissRequest = { editingRoomFor = null },
+            containerColor = CardBlue,
+            title = { Text("Update Room Details", color = Color.White, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = newRoomId, onValueChange = { newRoomId = it }, label = { Text("Room ID", color = Muted) }, singleLine = true, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Pink, unfocusedBorderColor = DividerPurple))
+                    OutlinedTextField(value = newRoomPass, onValueChange = { newRoomPass = it }, label = { Text("Room Password", color = Muted) }, singleLine = true, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Pink, unfocusedBorderColor = DividerPurple))
                 }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onSave(rId.trim(), rPass.trim(), slots.trim(), status) }) {
-                Text("SAVE LIVE", color = Pink, fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("CANCEL") } }
-    )
-}
-
-@Composable
-private fun PlayersListSection(regs: List<AdminReg>) {
-    if (regs.isEmpty()) {
-        Panel { Text("Abhi tak kisi player ne match join nahi kiya hai.", color = Muted) }
-    } else {
-        regs.forEach { r ->
-            Panel {
-                Text(r.tournamentTitle, color = Pink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                Text("Game UID: ${r.inGameId}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Text("Player: ${r.userName} (${r.userEmail})", color = Muted, fontSize = 11.sp)
-            }
-        }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        db.collection("tournaments").document(target.id).update(mapOf("roomId" to newRoomId.trim(), "roomPass" to newRoomPass.trim()))
+                        editingRoomFor = null
+                        Toast.makeText(context, "Room ID & Password Updated!", Toast.LENGTH_SHORT).show()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Pink)
+                ) { Text("SAVE", color = Color.White, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { TextButton(onClick = { editingRoomFor = null }) { Text("Cancel", color = Muted) } }
+        )
     }
 }
