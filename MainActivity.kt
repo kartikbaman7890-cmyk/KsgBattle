@@ -1795,33 +1795,50 @@ private fun AuthScreen(auth: FirebaseAuth, db: FirebaseFirestore) {
         }
 
         Spacer(modifier = Modifier.height(22.dp))
-                Button(
+                        Button(
             onClick = {
                 val cleanUser = username.trim()
+                val cleanEmail = email.trim()
                 if (cleanUser.isBlank() || pass.length < 6) {
-                    Toast.makeText(context, "Enter valid details & 6+ char password", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Enter valid username/email & 6+ char password", Toast.LENGTH_SHORT).show()
                     return@Button
                 }
                 if (isLogin) {
                     if (cleanUser.contains("@")) {
                         auth.signInWithEmailAndPassword(cleanUser, pass)
-                            .addOnFailureListener { Toast.makeText(context, it.message ?: "Login Failed", Toast.LENGTH_SHORT).show() }
+                            .addOnSuccessListener {
+                                Toast.makeText(context, "Login Successful!", Toast.LENGTH_SHORT).show()
+                            }
+                            .addOnFailureListener {
+                                Toast.makeText(context, it.message ?: "Login Failed", Toast.LENGTH_LONG).show()
+                            }
                     } else {
                         db.collection("users").whereEqualTo("username", cleanUser).get()
                             .addOnSuccessListener { snap ->
-                                val foundEmail = snap.documents.firstOrNull()?.getString("email") ?: "$cleanUser@ksgbattle.app"
-                                auth.signInWithEmailAndPassword(foundEmail, pass)
-                                    .addOnFailureListener { Toast.makeText(context, "Invalid Username or Password", Toast.LENGTH_SHORT).show() }
+                                val foundEmail = snap.documents.firstOrNull()?.getString("email")
+                                if (!foundEmail.isNullOrBlank()) {
+                                    auth.signInWithEmailAndPassword(foundEmail, pass)
+                                        .addOnSuccessListener {
+                                            Toast.makeText(context, "Login Successful!", Toast.LENGTH_SHORT).show()
+                                        }
+                                        .addOnFailureListener {
+                                            Toast.makeText(context, it.message ?: "Invalid Username or Password", Toast.LENGTH_LONG).show()
+                                        }
+                                } else {
+                                    Toast.makeText(context, "Username not found. Create an account or login with Email.", Toast.LENGTH_LONG).show()
+                                }
                             }
                             .addOnFailureListener {
-                                auth.signInWithEmailAndPassword("$cleanUser@ksgbattle.app", pass)
-                                    .addOnFailureListener { Toast.makeText(context, "Login Failed", Toast.LENGTH_SHORT).show() }
+                                Toast.makeText(context, it.message ?: "Login Failed", Toast.LENGTH_LONG).show()
                             }
                     }
                 } else {
-                    val regEmail = email.trim().ifBlank { "$cleanUser@ksgbattle.app" }
+                    if (cleanEmail.isBlank() || !cleanEmail.contains("@")) {
+                        Toast.makeText(context, "Enter a valid Email address", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
                     val fullName = listOf(firstName.trim(), lastName.trim()).filter { it.isNotEmpty() }.joinToString(" ").ifBlank { cleanUser }
-                    auth.createUserWithEmailAndPassword(regEmail, pass)
+                    auth.createUserWithEmailAndPassword(cleanEmail, pass)
                         .addOnSuccessListener { res ->
                             res.user?.uid?.let { uid ->
                                 db.collection("users").document(uid).set(
@@ -1830,7 +1847,7 @@ private fun AuthScreen(auth: FirebaseAuth, db: FirebaseFirestore) {
                                         "name" to fullName,
                                         "username" to cleanUser,
                                         "mobile" to mobile.trim(),
-                                        "email" to regEmail,
+                                        "email" to cleanEmail,
                                         "referralUsed" to referralCode.trim(),
                                         "coins" to 0L,
                                         "deposit" to 0L,
@@ -1841,10 +1858,14 @@ private fun AuthScreen(auth: FirebaseAuth, db: FirebaseFirestore) {
                                     SetOptions.merge()
                                 )
                             }
+                            Toast.makeText(context, "Account Created!", Toast.LENGTH_SHORT).show()
                         }
-                        .addOnFailureListener { Toast.makeText(context, it.message ?: "Signup Failed", Toast.LENGTH_SHORT).show() }
+                        .addOnFailureListener {
+                            Toast.makeText(context, it.message ?: "Signup Failed", Toast.LENGTH_LONG).show()
+                        }
                 }
             },
+                            
             modifier = Modifier.fillMaxWidth().height(50.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Pink),
             shape = CircleShape
