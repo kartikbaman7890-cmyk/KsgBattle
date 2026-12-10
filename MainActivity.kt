@@ -1185,72 +1185,227 @@ private fun AdminPinDialog(onDismiss: () -> Unit, onSuccess: () -> Unit) {
 private fun AuthScreen(auth: FirebaseAuth, db: FirebaseFirestore) {
     val context = LocalContext.current
     var isLogin by remember { mutableStateOf(true) }
-    var name by remember { mutableStateOf("") }
+    var firstName by remember { mutableStateOf("") }
+    var lastName by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("") }
+    var mobile by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var pass by remember { mutableStateOf("") }
+    var referralCode by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(Navy).padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF0B0B0D))
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 32.dp),
         verticalArrangement = Arrangement.Center
     ) {
-        BrandLogo(size = 90, circular = true)
-        Spacer(modifier = Modifier.height(14.dp))
-        Text("KSG BATTLE", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
-        Text(if (isLogin) "Login to your Esports Account" else "Create New Player Account", color = Muted, fontSize = 13.sp)
-        Spacer(modifier = Modifier.height(20.dp))
-
-        if (!isLogin) {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text("Username", color = Muted) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Pink, unfocusedBorderColor = DividerPurple, focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = if (isLogin) "Log" else "Regis",
+                color = Color.White,
+                fontSize = 34.sp,
+                fontWeight = FontWeight.ExtraBold
             )
-            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = if (isLogin) "in" else "ter",
+                color = Pink,
+                fontSize = 34.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
         }
 
-        OutlinedTextField(
-            value = email,
-            onValueChange = { email = it },
-            label = { Text("Email", color = Muted) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Pink, unfocusedBorderColor = DividerPurple, focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = if (isLogin) "Welcome back! Please login to continue." else "Create your account to get started.",
+            color = Color(0xFF9E9E9E),
+            fontSize = 13.sp
         )
-        Spacer(modifier = Modifier.height(10.dp))
 
-        OutlinedTextField(
-            value = pass,
-            onValueChange = { pass = it },
-            label = { Text("Password", color = Muted) },
-            visualTransformation = PasswordVisualTransformation(),
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Pink, unfocusedBorderColor = DividerPurple, focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+        Spacer(modifier = Modifier.height(26.dp))
+
+        if (!isLogin) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                WhitePillField(
+                    value = firstName,
+                    onValueChange = { firstName = it },
+                    placeholder = "First Name",
+                    iconType = "person",
+                    modifier = Modifier.weight(1f)
+                )
+                WhitePillField(
+                    value = lastName,
+                    onValueChange = { lastName = it },
+                    placeholder = "Last Name",
+                    iconType = "person",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
+                WhitePillField(
+            value = username,
+            onValueChange = { username = it },
+            placeholder = "Username *",
+            iconType = "person",
+            modifier = Modifier.fillMaxWidth()
         )
-        Spacer(modifier = Modifier.height(18.dp))
 
-        Button(
+        if (!isLogin) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFF3F3F5))
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AuthFieldIcon("phone")
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("+91", color = Pink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Spacer(modifier = Modifier.width(10.dp))
+                Box(modifier = Modifier.width(1.dp).height(22.dp).background(Color(0xFFCCCCCC)))
+                TextField(
+                    value = mobile,
+                    onValueChange = { mobile = it },
+                    placeholder = { Text("Mobile Number", color = Color(0xFF8E8E93), fontSize = 14.sp) },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        focusedTextColor = Color(0xFF1A1A1A),
+                        unfocusedTextColor = Color(0xFF1A1A1A),
+                        cursorColor = Pink
+                    )
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            WhitePillField(
+                value = email,
+                onValueChange = { email = it },
+                placeholder = "Email",
+                iconType = "email",
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+                Spacer(modifier = Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .clip(CircleShape)
+                .background(Color(0xFFF3F3F5))
+                .padding(start = 16.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AuthFieldIcon("lock")
+            TextField(
+                value = pass,
+                onValueChange = { pass = it },
+                placeholder = { Text("Password *", color = Color(0xFF8E8E93), fontSize = 14.sp) },
+                visualTransformation = if (passwordVisible) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    focusedTextColor = Color(0xFF1A1A1A),
+                    unfocusedTextColor = Color(0xFF1A1A1A),
+                    cursorColor = Pink
+                )
+            )
+            IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                AuthFieldIcon(if (passwordVisible) "eye_on" else "eye_off")
+            }
+        }
+
+        if (!isLogin) {
+            Spacer(modifier = Modifier.height(12.dp))
+            WhitePillField(
+                value = referralCode,
+                onValueChange = { referralCode = it },
+                placeholder = "Referral Code (Optional)",
+                iconType = "group",
+                modifier = Modifier.fillMaxWidth()
+            )
+        } else {
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                Text("Forgot Password? ", color = Color(0xFF9E9E9E), fontSize = 12.sp)
+                Text(
+                    text = "Reset Now",
+                    color = Pink,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable {
+                        val target = username.trim()
+                        if (target.contains("@")) {
+                            auth.sendPasswordResetEmail(target)
+                            Toast.makeText(context, "Reset link sent to $target", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, "Enter your Email in Username box first", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(22.dp))
+                Button(
             onClick = {
-                if (email.isBlank() || pass.length < 6) {
-                    Toast.makeText(context, "Enter valid email & 6+ char password", Toast.LENGTH_SHORT).show()
+                val cleanUser = username.trim()
+                if (cleanUser.isBlank() || pass.length < 6) {
+                    Toast.makeText(context, "Enter valid details & 6+ char password", Toast.LENGTH_SHORT).show()
                     return@Button
                 }
                 if (isLogin) {
-                    auth.signInWithEmailAndPassword(email.trim(), pass)
-                        .addOnFailureListener { Toast.makeText(context, it.message ?: "Login Failed", Toast.LENGTH_SHORT).show() }
+                    if (cleanUser.contains("@")) {
+                        auth.signInWithEmailAndPassword(cleanUser, pass)
+                            .addOnFailureListener { Toast.makeText(context, it.message ?: "Login Failed", Toast.LENGTH_SHORT).show() }
+                    } else {
+                        db.collection("users").whereEqualTo("username", cleanUser).get()
+                            .addOnSuccessListener { snap ->
+                                val foundEmail = snap.documents.firstOrNull()?.getString("email") ?: "$cleanUser@ksgbattle.app"
+                                auth.signInWithEmailAndPassword(foundEmail, pass)
+                                    .addOnFailureListener { Toast.makeText(context, "Invalid Username or Password", Toast.LENGTH_SHORT).show() }
+                            }
+                            .addOnFailureListener {
+                                auth.signInWithEmailAndPassword("$cleanUser@ksgbattle.app", pass)
+                                    .addOnFailureListener { Toast.makeText(context, "Login Failed", Toast.LENGTH_SHORT).show() }
+                            }
+                    }
                 } else {
-                    auth.createUserWithEmailAndPassword(email.trim(), pass)
+                    val regEmail = email.trim().ifBlank { "$cleanUser@ksgbattle.app" }
+                    val fullName = listOf(firstName.trim(), lastName.trim()).filter { it.isNotEmpty() }.joinToString(" ").ifBlank { cleanUser }
+                    auth.createUserWithEmailAndPassword(regEmail, pass)
                         .addOnSuccessListener { res ->
                             res.user?.uid?.let { uid ->
                                 db.collection("users").document(uid).set(
                                     mapOf(
                                         "uid" to uid,
-                                        "name" to name.ifBlank { email.substringBefore("@") },
-                                        "email" to email.trim(),
+                                        "name" to fullName,
+                                        "username" to cleanUser,
+                                        "mobile" to mobile.trim(),
+                                        "email" to regEmail,
+                                        "referralUsed" to referralCode.trim(),
                                         "coins" to 0L,
                                         "deposit" to 0L,
                                         "winning" to 0L,
@@ -1264,15 +1419,101 @@ private fun AuthScreen(auth: FirebaseAuth, db: FirebaseFirestore) {
                         .addOnFailureListener { Toast.makeText(context, it.message ?: "Signup Failed", Toast.LENGTH_SHORT).show() }
                 }
             },
-            modifier = Modifier.fillMaxWidth().height(48.dp),
+            modifier = Modifier.fillMaxWidth().height(50.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Pink),
-            shape = RoundedCornerShape(12.dp)
+            shape = CircleShape
         ) {
-            Text(if (isLogin) "LOGIN" else "REGISTER", color = Color.White, fontWeight = FontWeight.Black)
+            Text(
+                text = if (isLogin) "Login" else "Sign Up",
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
 
-        TextButton(onClick = { isLogin = !isLogin }) {
-            Text(if (isLogin) "New player? Create Account" else "Already have an account? Login", color = Gold)
+        Spacer(modifier = Modifier.height(18.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(modifier = Modifier.weight(1f).height(1.dp).background(Color(0xFF262629)))
+            Text("  OR  ", color = Color(0xFF8E8E93), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Box(modifier = Modifier.weight(1f).height(1.dp).background(Color(0xFF262629)))
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        OutlinedButton(
+            onClick = { isLogin = !isLogin },
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+            shape = CircleShape,
+            border = androidx.compose.foundation.BorderStroke(1.5.dp, Pink),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color(0xFF141115))
+        ) {
+            if (isLogin) {
+                Text("Create new account", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            } else {
+                Text("Already have an account? ", color = Color.White, fontSize = 14.sp)
+                Text("Login", color = Pink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+@Composable
+private fun WhitePillField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    iconType: String,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .height(52.dp)
+            .clip(CircleShape)
+            .background(Color(0xFFF3F3F5))
+            .padding(start = 16.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AuthFieldIcon(iconType)
+        TextField(
+            value = value,
+            onValueChange = onValueChange,
+            placeholder = { Text(placeholder, color = Color(0xFF8E8E93), fontSize = 14.sp) },
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                focusedTextColor = Color(0xFF1A1A1A),
+                unfocusedTextColor = Color(0xFF1A1A1A),
+                cursorColor = Pink
+            )
+        )
+    }
+}
+
+@Composable
+private fun AuthFieldIcon(type: String) {
+    val tint = Color(0xFF333333)
+    when (type) {
+        "person" -> Icon(androidx.compose.material.icons.Icons.Default.Person, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        "phone" -> Icon(androidx.compose.material.icons.Icons.Default.Phone, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        "email" -> Icon(androidx.compose.material.icons.Icons.Default.Email, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        "lock" -> Icon(androidx.compose.material.icons.Icons.Default.Lock, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        "group" -> Icon(androidx.compose.material.icons.Icons.Default.Share, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        else -> androidx.compose.foundation.Canvas(modifier = Modifier.size(20.dp)) {
+            val w = size.width
+            val h = size.height
+            drawArc(tint, 200f, 140f, false, topLeft = androidx.compose.ui.geometry.Offset(w * 0.08f, h * 0.25f), size = androidx.compose.ui.geometry.Size(w * 0.84f, h * 0.5f), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+            drawArc(tint, 20f, 140f, false, topLeft = androidx.compose.ui.geometry.Offset(w * 0.08f, h * 0.25f), size = androidx.compose.ui.geometry.Size(w * 0.84f, h * 0.5f), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+            drawCircle(tint, radius = w * 0.13f)
+            if (type == "eye_off") {
+                drawLine(tint, androidx.compose.ui.geometry.Offset(w * 0.15f, h * 0.85f), androidx.compose.ui.geometry.Offset(w * 0.85f, h * 0.15f), strokeWidth = 2.dp.toPx())
+            }
         }
     }
 }
