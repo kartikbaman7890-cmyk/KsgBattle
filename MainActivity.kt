@@ -1019,52 +1019,227 @@ private fun WalletPage(profile: UserProfile, uid: String, db: FirebaseFirestore)
         }
                         var selectedPackAmt by remember { mutableStateOf<Long?>(null) }
 
+                var selectedWithdrawPack by remember { mutableStateOf<Triple<String, Long, Long>?>(null) }
+
         if (isWithdrawMode) {
-            Column(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardBlue).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            val withdrawPacks = listOf(
+                Triple("UPI PAY", 50L, 49L),
+                Triple("UPI PAY", 100L, 98L),
+                Triple("UPI PAY", 120L, 117L),
+                Triple("UPI PAY", 150L, 146L),
+                Triple("UPI PAY", 180L, 175L),
+                Triple("UPI PAY", 200L, 194L),
+                Triple("UPI PAY", 250L, 243L),
+                Triple("UPI PAY", 300L, 292L),
+                Triple("UPI PAY", 400L, 390L),
+                Triple("REDEEM CODE", 50L, 50L),
+                Triple("REDEEM CODE", 100L, 100L),
+                Triple("REDEEM CODE", 150L, 150L),
+                Triple("REDEEM CODE", 200L, 200L),
+                Triple("REDEEM CODE", 300L, 300L),
+                Triple("REDEEM CODE", 400L, 400L),
+                Triple("REDEEM CODE", 800L, 800L)
+            )
+
+            Text(
+                text = "Select Withdrawal Method",
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold
+            )
+
+            withdrawPacks.forEach { (method, coinsReq, inrVal) ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.White)
+                        .clickable {
+                            if (profile.winning < coinsReq) {
+                                Toast.makeText(context, "Insufficient Winning Balance ($coinsReq Coins required)", Toast.LENGTH_SHORT).show()
+                            } else {
+                                utrOrUpiInput = ""
+                                selectedWithdrawPack = Triple(method, coinsReq, inrVal)
+                            }
+                        }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (method == "UPI PAY") {
+                        Box(
+                            modifier = Modifier.size(44.dp).clip(CircleShape).background(Color.White),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            androidx.compose.foundation.Canvas(modifier = Modifier.size(28.dp)) {
+                                val w = size.width
+                                val h = size.height
+                                val orangePath = androidx.compose.ui.graphics.Path().apply {
+                                    moveTo(w * 0.26f, h * 0.14f)
+                                    lineTo(w * 0.64f, h * 0.50f)
+                                    lineTo(w * 0.22f, h * 0.86f)
+                                    close()
+                                }
+                                val greenPath = androidx.compose.ui.graphics.Path().apply {
+                                    moveTo(w * 0.44f, h * 0.14f)
+                                    lineTo(w * 0.82f, h * 0.50f)
+                                    lineTo(w * 0.40f, h * 0.86f)
+                                    close()
+                                }
+                                drawPath(orangePath, color = Color(0xFFF57C00))
+                                drawPath(greenPath, color = Color(0xFF1B8A3D))
+                            }
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier.size(44.dp).clip(CircleShape).background(Color(0xFFFFEBEE)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = androidx.compose.material.icons.Icons.Default.CardGiftcard,
+                                contentDescription = null,
+                                tint = Color(0xFFD32F2F),
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = method,
+                            color = Color(0xFF1A1A1A),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "$coinsReq COINS = $inrVal INR",
+                            color = Color(0xFF757575),
+                            fontSize = 12.sp
+                        )
+                    }
+
+                    Button(
+                        onClick = {
+                            if (profile.winning < coinsReq) {
+                                Toast.makeText(context, "Insufficient Winning Balance ($coinsReq Coins required)", Toast.LENGTH_SHORT).show()
+                            } else {
+                                utrOrUpiInput = ""
+                                selectedWithdrawPack = Triple(method, coinsReq, inrVal)
+                            }
+                        },
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6200EE)),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = "$inrVal INR",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+                        Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFFFFF59D))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("WITHDRAW WINNINGS (MIN ₹50)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                OutlinedTextField(
-                    value = amountInput,
-                    onValueChange = { amountInput = it },
-                    label = { Text("Enter Amount (₹)", color = Muted) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Pink, unfocusedBorderColor = DividerPurple, focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+                Icon(
+                    imageVector = androidx.compose.material.icons.Icons.Default.Info,
+                    contentDescription = null,
+                    tint = Color(0xFF1A1A1A),
+                    modifier = Modifier.size(18.dp)
                 )
-                OutlinedTextField(
-                    value = utrOrUpiInput,
-                    onValueChange = { utrOrUpiInput = it },
-                    label = { Text("Your UPI ID (e.g. name@upi)", color = Muted) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Pink, unfocusedBorderColor = DividerPurple, focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+                Text(
+                    text = "You can only withdraw win money.",
+                    color = Color(0xFF1A1A1A),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
                 )
-                Button(
-                    onClick = {
-                        val amt = amountInput.toLongOrNull() ?: 0L
-                        if (amt <= 0L || utrOrUpiInput.isBlank()) {
-                            Toast.makeText(context, "Enter valid amount and UPI ID", Toast.LENGTH_SHORT).show()
-                            return@Button
-                        }
-                        if (amt > profile.winning) {
-                            Toast.makeText(context, "Insufficient Winning Balance", Toast.LENGTH_SHORT).show()
-                            return@Button
-                        }
-                        db.collection("wallet_requests").add(
-                            mapOf("userId" to uid, "userName" to profile.name, "type" to "WITHDRAW", "amount" to amt, "details" to utrOrUpiInput.trim(), "status" to "PENDING")
-                        ).addOnSuccessListener {
-                            amountInput = ""
-                            utrOrUpiInput = ""
-                            Toast.makeText(context, "Withdrawal Request Sent!", Toast.LENGTH_SHORT).show()
+            }
+
+            selectedWithdrawPack?.let { (method, coinsReq, inrVal) ->
+                AlertDialog(
+                    onDismissRequest = { selectedWithdrawPack = null },
+                    containerColor = CardBlue,
+                    title = {
+                        Text(
+                            text = "$method • $coinsReq Coins = ₹$inrVal",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp
+                        )
+                    },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                text = if (method == "UPI PAY") "Apni UPI ID daalein jis par ₹$inrVal bhejna hai:" else "Apni Gmail / Email ID daalein jis par ₹$inrVal ka Redeem Code bhejna hai:",
+                                color = Muted,
+                                fontSize = 12.sp
+                            )
+                            OutlinedTextField(
+                                value = utrOrUpiInput,
+                                onValueChange = { utrOrUpiInput = it },
+                                label = { Text(if (method == "UPI PAY") "Your UPI ID (e.g. name@upi)" else "Your Gmail / Email ID", color = Muted) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = Pink,
+                                    unfocusedBorderColor = DividerPurple,
+                                    focusedTextColor = Color.White,
+                                    unfocusedTextColor = Color.White
+                                )
+                            )
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().height(46.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Pink),
-                    shape = RoundedCornerShape(10.dp)
-                ) { Text("SUBMIT WITHDRAWAL", color = Color.White, fontWeight = FontWeight.Black) }
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                if (utrOrUpiInput.isBlank()) {
+                                    Toast.makeText(context, if (method == "UPI PAY") "Enter your UPI ID" else "Enter your Email ID", Toast.LENGTH_SHORT).show()
+                                    return@Button
+                                }
+                                if (profile.winning < coinsReq) {
+                                    Toast.makeText(context, "Insufficient Winning Balance", Toast.LENGTH_SHORT).show()
+                                    return@Button
+                                }
+                                db.collection("wallet_requests").add(
+                                    mapOf(
+                                        "userId" to uid,
+                                        "userName" to profile.name,
+                                        "type" to "WITHDRAW",
+                                        "amount" to coinsReq,
+                                        "details" to "$method: ${utrOrUpiInput.trim()} (Payout ₹$inrVal)",
+                                        "status" to "PENDING"
+                                    )
+                                ).addOnSuccessListener {
+                                    utrOrUpiInput = ""
+                                    selectedWithdrawPack = null
+                                    Toast.makeText(context, "Withdrawal Request Sent!", Toast.LENGTH_SHORT).show()
+                                }.addOnFailureListener { e ->
+                                    Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Pink)
+                        ) {
+                            Text("SUBMIT", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { selectedWithdrawPack = null }) {
+                            Text("CANCEL", color = Muted)
+                        }
+                    }
+                )
             }
+            
         } else {
             val rechargePacks = listOf(
                 Triple(20L, "20 INR = 20 Coins", false),
