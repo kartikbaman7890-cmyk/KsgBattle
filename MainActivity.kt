@@ -994,7 +994,30 @@ private fun WalletPage(profile: UserProfile, uid: String, db: FirebaseFirestore)
             ) { Text("WITHDRAW", color = Color.White, fontWeight = FontWeight.Bold) }
         }
 
-        Column(
+                val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
+        val myUpiId = "9671299168-1@nyes"
+        var myRequests by remember { mutableStateOf<List<WalletRequest>>(emptyList()) }
+
+        androidx.compose.runtime.DisposableEffect(uid) {
+            val reg = db.collection("wallet_requests").whereEqualTo("userId", uid)
+                .addSnapshotListener { s, _ ->
+                    if (s != null) {
+                        myRequests = s.documents.map { d ->
+                            WalletRequest(
+                                id = d.id,
+                                userId = d.getString("userId") ?: "",
+                                userName = d.getString("userName") ?: "",
+                                type = d.getString("type") ?: "DEPOSIT",
+                                amount = d.getLong("amount") ?: 0L,
+                                details = d.getString("details") ?: "",
+                                status = d.getString("status") ?: "PENDING"
+                            )
+                        }
+                    }
+                }
+            onDispose { reg.remove() }
+        }
+                Column(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardBlue).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -1004,6 +1027,27 @@ private fun WalletPage(profile: UserProfile, uid: String, db: FirebaseFirestore)
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp
             )
+
+            if (!isWithdrawMode) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Navy).padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("PAY TO THIS UPI ID:", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(myUpiId, color = Gold, fontSize = 14.sp, fontWeight = FontWeight.Black)
+                    }
+                    Button(
+                        onClick = {
+                            clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(myUpiId))
+                            Toast.makeText(context, "UPI ID Copied!", Toast.LENGTH_SHORT).show()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = DividerPurple),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                    ) { Text("COPY", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                }
+            }
 
             OutlinedTextField(
                 value = amountInput,
@@ -1019,7 +1063,24 @@ private fun WalletPage(profile: UserProfile, uid: String, db: FirebaseFirestore)
                 )
             )
 
-                                OutlinedTextField(
+            if (!isWithdrawMode) {
+                Button(
+                    onClick = {
+                        val amt = amountInput.toLongOrNull() ?: 0L
+                        val uriStr = if (amt > 0L) "upi://pay?pa=$myUpiId&pn=KSG%20Battle&am=$amt&cu=INR" else "upi://pay?pa=$myUpiId&pn=KSG%20Battle&cu=INR"
+                        try {
+                            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(uriStr))
+                            context.startActivity(android.content.Intent.createChooser(intent, "Pay with UPI"))
+                        } catch (e: Exception) {
+                            Toast.makeText(context, "UPI App nahi mila, UPI ID copy karke pay karein", Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = VerifiedGreen),
+                    shape = RoundedCornerShape(10.dp)
+                ) { Text("PAY VIA UPI APP (GPAY / PHONEPE / PAYTM)", color = Color.Black, fontWeight = FontWeight.Black, fontSize = 12.sp) }
+            }
+                        OutlinedTextField(
                 value = utrOrUpiInput,
                 onValueChange = { utrOrUpiInput = it },
                 label = { Text(if (isWithdrawMode) "Your UPI ID (e.g. name@upi)" else "12-Digit UPI UTR / Ref No.", color = Muted) },
@@ -1053,10 +1114,13 @@ private fun WalletPage(profile: UserProfile, uid: String, db: FirebaseFirestore)
                             "details" to utrOrUpiInput.trim(),
                             "status" to "PENDING"
                         )
-                    )
-                    amountInput = ""
-                    utrOrUpiInput = ""
-                    Toast.makeText(context, "Request Sent to Admin!", Toast.LENGTH_SHORT).show()
+                    ).addOnSuccessListener {
+                        amountInput = ""
+                        utrOrUpiInput = ""
+                        Toast.makeText(context, "Request Sent! Admin (7890) se approve hone par coins add honge.", Toast.LENGTH_LONG).show()
+                    }.addOnFailureListener { e ->
+                        Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                    }
                 },
                 modifier = Modifier.fillMaxWidth().height(46.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Pink),
@@ -1064,7 +1128,29 @@ private fun WalletPage(profile: UserProfile, uid: String, db: FirebaseFirestore)
             ) {
                 Text(if (isWithdrawMode) "SUBMIT WITHDRAWAL" else "SUBMIT DEPOSIT REQUEST", color = Color.White, fontWeight = FontWeight.Black)
             }
-        }
+                }
+                        if (myRequests.isNotEmpty()) {
+            Text("MY WALLET REQUESTS", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            myRequests.forEach { r ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(CardBlue).padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("${r.type} • ₹${r.amount}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Ref: ${r.details}", color = Muted, fontSize = 11.sp)
+                    }
+                    val statusColor = when (r.status) {
+                        "APPROVED" -> VerifiedGreen
+                        "REJECTED" -> Pink
+                        else -> Gold
+                    }
+                    Text(r.status, color = statusColor, fontWeight = FontWeight.Black, fontSize = 11.sp)
+                }
+            }
+                        }
+                        
     }
 }
 
