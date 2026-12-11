@@ -790,6 +790,222 @@ private fun PlayScreen(
             tournaments.filter { it.game.equals(activeCat, ignoreCase = true) }
         }
         val filtered = remember(catTournaments, selectedTab, nowMillis) {
+private data class ModeVisual(
+    val title: String,
+    val subTag: String,
+    val accent: Color,
+    val drawableRes: Int,
+    val matchKey: String
+)
+
+@Composable
+private fun PlayScreen(
+    tournaments: List<Tournament>,
+    joinedIds: Set<String>,
+    onJoin: (Tournament) -> Unit,
+    onMyMatches: () -> Unit
+) {
+    var openedCategory by remember { mutableStateOf<String?>(null) }
+    var selectedTab by remember { mutableStateOf("UPCOMING") }
+    var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(15_000L)
+            nowMillis = System.currentTimeMillis()
+        }
+    }
+
+    val gridCategories = remember {
+        listOf(
+            ModeVisual("FULL MAP", "BR Classic", Color(0xFFFF4081), R.drawable.img_full_map, "full map"),
+            ModeVisual("CS 1V1", "Clash Squad", Color(0xFFFF9800), R.drawable.img_cs_1v1, "1v1"),
+            ModeVisual("LW 1V1", "Lone Wolf", Color(0xFFFFB300), R.drawable.img_lw_1v1, "lone"),
+            ModeVisual("FF SQUAD", "4v4 Squad", Color(0xFF448AFF), R.drawable.img_ff_squad, "squad"),
+            ModeVisual("CS 1V1 HEAD", "Only Headshot", Color(0xFFE040FB), R.drawable.img_cs_1v1_head, "head"),
+            ModeVisual("LW HEAD", "Lone Wolf HS", Color(0xFFFF5252), R.drawable.img_lw_head, "lw head"),
+            ModeVisual("BR SURVIVAL", "Rank Push", Color(0xFF00E5FF), R.drawable.img_br_survival, "br"),
+            ModeVisual("CS 2V2", "Duo Clash", Color(0xFF69F0AE), R.drawable.img_cs_2v2, "2v2"),
+            ModeVisual("LW 2V2", "Duo Wolf", Color(0xFFFFD740), R.drawable.img_lw_2v2, "lw 2v2"),
+            ModeVisual("SUNDAY SPECIAL", "Mega Prize", Color(0xFFFF1744), R.drawable.img_sunday_special, "sunday"),
+            ModeVisual("CS 2V2 HEAD", "Duo Headshot", Color(0xFF7C4DFF), R.drawable.img_cs_2v2_head, "2v2 head"),
+            ModeVisual("CS 4V4", "Custom 4v4", Color(0xFF1DE9B6), R.drawable.img_cs_4v4, "4v4")
+        )
+    }
+
+    fun effectiveTab(t: Tournament): String {
+        val raw = t.status.uppercase()
+        if (raw == "RESULTS" || raw == "COMPLETED" || raw == "ENDED") return "RESULTS"
+        if (raw == "ONGOING" || raw == "LIVE") return "ONGOING"
+        val parsedMillis = try {
+            java.text.SimpleDateFormat("dd-MM-yyyy hh:mm:ss a", java.util.Locale.US)
+                .parse(t.time.trim())?.time ?: 0L
+        } catch (_: Exception) {
+            0L
+        }
+        return if (parsedMillis in 1..nowMillis) "ONGOING" else "UPCOMING"
+    }
+
+    if (openedCategory == null) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Navy)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("ESPORT GAMES", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black)
+                Text(
+                    "My Matches →",
+                    color = Gold,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { onMyMatches() }
+                )
+            }
+
+            // Solo & Duo Full-Width Clash Banners
+            listOf(
+                Triple("SOLO BATTLE", "SOLO" to R.drawable.banner_solo, "solo"),
+                Triple("DUO CLASH", "DUO" to R.drawable.banner_duo, "duo")
+            ).forEach { (bannerTitle, meta, key) ->
+                val count = tournaments.count {
+                    (it.mode.contains(key, ignoreCase = true) || it.title.contains(key, ignoreCase = true)) &&
+                        effectiveTab(it) != "RESULTS"
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(94.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(CardBlue)
+                        .border(1.dp, DividerPurple, RoundedCornerShape(14.dp))
+                        .clickable {
+                            selectedTab = "UPCOMING"
+                            openedCategory = bannerTitle
+                        }
+                ) {
+                    Image(
+                        painter = painterResource(id = meta.second),
+                        contentDescription = bannerTitle,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(Color.Black.copy(alpha = 0.78f), Color.Black.copy(alpha = 0.22f))
+                                )
+                            )
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(5.dp))
+                                    .background(Pink)
+                                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                            ) {
+                                Text(meta.first, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(bannerTitle, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black)
+                        }
+                        Text(
+                            if (count > 0) "$count Matches" else "Explore",
+                            color = if (count > 0) VerifiedGreen else Gold,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+            }
+
+            // 3x4 Tournament Grid with Drawables & Live Match Count
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                gridCategories.chunked(3).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        rowItems.forEach { item ->
+                            val activeMatches = tournaments.count {
+                                val hay = "${it.game} ${it.mode} ${it.title}".lowercase()
+                                (it.game.equals(item.title, ignoreCase = true) || item.matchKey in hay) &&
+                                    effectiveTab(it) != "RESULTS"
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(CardBlue)
+                                    .border(1.dp, DividerPurple, RoundedCornerShape(14.dp))
+                                    .clickable {
+                                        selectedTab = "UPCOMING"
+                                        openedCategory = item.title
+                                    }
+                                    .padding(vertical = 10.dp, horizontal = 6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Image(
+                                    painter = painterResource(id = item.drawableRes),
+                                    contentDescription = item.title,
+                                    modifier = Modifier
+                                        .size(46.dp)
+                                        .clip(CircleShape)
+                                        .border(1.5.dp, item.accent, CircleShape),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                )
+                                Text(
+                                    text = item.title,
+                                    color = Color.White,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = if (activeMatches > 0) "$activeMatches Matches" else item.subTag,
+                                    color = if (activeMatches > 0) VerifiedGreen else Muted,
+                                    fontSize = 9.sp,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+    } else {
+        val activeCat = openedCategory!!
+        val catTournaments = remember(tournaments, activeCat) {
+            val key = activeCat.lowercase()
+            tournaments.filter {
+                val hay = "${it.game} ${it.mode} ${it.title}".lowercase()
+                it.game.equals(activeCat, ignoreCase = true) ||
+                    it.mode.equals(activeCat, ignoreCase = true) ||
+                    key in hay
+            }
+        }
+        val filtered = remember(catTournaments, selectedTab, nowMillis) {
             catTournaments.filter { effectiveTab(it) == selectedTab }
         }
 
@@ -801,7 +1017,7 @@ private fun PlayScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF14182E))
+                    .background(Color(0xFF141022))
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -815,21 +1031,14 @@ private fun PlayScreen(
                 ) {
                     Text("←", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
-                Spacer(modifier = Modifier.weight(1f))
-                Text(
-                    activeCat,
-                    color = Color.White,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Black
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                Spacer(modifier = Modifier.size(34.dp))
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(activeCat, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black)
             }
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF14182E))
+                    .background(Color(0xFF141022))
             ) {
                 listOf("UPCOMING", "ONGOING", "RESULTS").forEach { tab ->
                     val isSelected = selectedTab == tab
@@ -842,7 +1051,7 @@ private fun PlayScreen(
                     ) {
                         Text(
                             tab,
-                            color = if (isSelected) Gold else Color.White.copy(alpha = 0.8f),
+                            color = if (isSelected) Gold else Color.White.copy(alpha = 0.6f),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -850,7 +1059,7 @@ private fun PlayScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(3.dp)
+                                .height(2.dp)
                                 .background(if (isSelected) Gold else Color.Transparent)
                         )
                     }
@@ -862,7 +1071,7 @@ private fun PlayScreen(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (filtered.isEmpty()) {
                     Box(
@@ -870,6 +1079,7 @@ private fun PlayScreen(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
                             .background(CardBlue)
+                            .border(1.dp, DividerPurple, RoundedCornerShape(14.dp))
                             .padding(24.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -902,257 +1112,111 @@ private fun ClashStyleTournamentCard(
     joined: Boolean,
     onJoin: () -> Unit
 ) {
-    val context = LocalContext.current
-    val parts = t.slots.split("/")
-    val filled = parts.getOrNull(0)?.filter { it.isDigit() }?.toIntOrNull() ?: 0
-    val total = parts.getOrNull(1)?.filter { it.isDigit() }?.toIntOrNull()?.coerceAtLeast(1) ?: 48
-    val left = (total - filled).coerceAtLeast(0)
-    val isFull = left == 0
-    val progress = (filled.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+    val cardArtRes = remember(t.mode, t.title) {
+        val text = "${t.mode} ${t.title}".lowercase()
+        when {
+            "1v1" in text && "head" in text -> R.drawable.img_cs_1v1_head
+            "2v2" in text && "head" in text -> R.drawable.img_cs_2v2_head
+            "1v1" in text && ("lone" in text || "lw" in text) -> R.drawable.img_lw_1v1
+            "2v2" in text && ("lone" in text || "lw" in text) -> R.drawable.img_lw_2v2
+            "lone" in text || "lw" in text -> R.drawable.img_lw_head
+            "2v2" in text -> R.drawable.img_cs_2v2
+            "1v1" in text -> R.drawable.img_cs_1v1
+            "4v4" in text -> R.drawable.img_cs_4v4
+            "squad" in text -> R.drawable.img_ff_squad
+            "sunday" in text -> R.drawable.img_sunday_special
+            "br" in text || "survival" in text -> R.drawable.img_br_survival
+            "duo" in text -> R.drawable.banner_duo
+            "solo" in text -> R.drawable.banner_solo
+            else -> R.drawable.img_full_map
+        }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(Color.White)
+            .background(CardBlue)
+            .border(1.dp, DividerPurple, RoundedCornerShape(14.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        if (tab == "UPCOMING") {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Image(
+                painter = painterResource(id = cardArtRes),
+                contentDescription = t.title,
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(10.dp)),
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(t.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("${t.game} • ${t.mode}", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(t.time, color = Muted, fontSize = 11.sp)
+            }
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        androidx.compose.ui.graphics.Brush.horizontalGradient(
-                            listOf(Color(0xFF1A0B3B), Color(0xFF4A148C), Color(0xFF1A0B3B))
-                        )
-                    )
-                    .padding(12.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(VerifiedGreen.copy(alpha = 0.18f))
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(
-                        "${t.mode.uppercase()} ${t.game} RULE MATCH",
-                        color = Color.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Black
-                    )
-                    Text(
-                        "• BAN GUN: DOUBLE VECTOR, M79  • MIN LEVEL: 40 LVL",
-                        color = Gold,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        "• TEAMING / HACK = PERMANENT BAN & NO REFUND",
-                        color = Color.White.copy(alpha = 0.85f),
-                        fontSize = 9.sp
-                    )
-                }
+                Text(tab, color = VerifiedGreen, fontSize = 10.sp, fontWeight = FontWeight.Black)
             }
         }
 
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(Navy.copy(alpha = 0.65f))
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF14182E)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("KSG", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Black)
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
-                    Text(
-                        t.title,
-                        color = Color(0xFF14182E),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    Text(
-                        t.time,
-                        color = Color(0xFF6B7280),
-                        fontSize = 12.sp
-                    )
-                }
+            Column {
+                Text("PRIZE POOL", color = Muted, fontSize = 10.sp)
+                Text(t.prize, color = Gold, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
             }
-
-            Row(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("PRIZE POOL", color = Color(0xFF6B7280), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(3.dp))
-                    Text("🪙 ${t.prize.replace("₹", "")}", color = Color(0xFF111827), fontSize = 14.sp, fontWeight = FontWeight.Black)
-                }
-                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("PER KILL", color = Color(0xFF6B7280), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(3.dp))
-                    Text("🪙 10", color = Color(0xFF111827), fontSize = 14.sp, fontWeight = FontWeight.Black)
-                }
-                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("ENTRY FEE", color = Color(0xFF6B7280), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(3.dp))
-                    Text("🪙 ${t.entryFee.replace("₹", "")}", color = Color(0xFF111827), fontSize = 14.sp, fontWeight = FontWeight.Black)
-                }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("ENTRY FEE", color = Muted, fontSize = 10.sp)
+                Text(t.entryFee, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
-
-            Row(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("TYPE", color = Color(0xFF6B7280), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(t.mode, color = Color(0xFF111827), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                }
-                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("VERSION", color = Color(0xFF6B7280), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text("TPP", color = Color(0xFF111827), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                }
-                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("MAP", color = Color(0xFF6B7280), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        if (t.game.contains("CS") || t.game.contains("LW")) "CLASH SQUAD" else "BERMUDA",
-                        color = Color(0xFF111827),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-
-            when (tab) {
-                "UPCOMING" -> {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(5.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFFE5E7EB))
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth(progress)
-                                        .height(5.dp)
-                                        .background(Color(0xFF6D28D9))
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(5.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    if (isFull) "No Spots Left! Match is Full." else "Only $left spots left",
-                                    color = if (isFull) Color(0xFFDC2626) else Color(0xFF4B5563),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                                Text(
-                                    "$filled/$total",
-                                    color = Color(0xFF111827),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-
-                        if (joined) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(Color(0xFF16A34A))
-                                    .padding(horizontal = 16.dp, vertical = 10.dp)
-                            ) {
-                                Text("JOINED ✓", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            }
-                        } else if (isFull) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(Color(0xFF6B7280))
-                                    .padding(horizontal = 14.dp, vertical = 10.dp)
-                            ) {
-                                Text("MATCH FULL", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            }
-                        } else {
-                            OutlinedButton(
-                                onClick = onJoin,
-                                shape = RoundedCornerShape(6.dp),
-                                border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFF6D28D9))
-                            ) {
-                                Text("JOIN", color = Color(0xFF6D28D9), fontSize = 12.sp, fontWeight = FontWeight.Black)
-                            }
-                        }
-                    }
-                         if (joined) {
-                        Text(
-                            "Room ID: ${t.roomId}  |  Pass: ${t.roomPass}",
-                            color = Color(0xFF16A34A),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-
-                "ONGOING" -> {
-                    OutlinedButton(
-                        onClick = {
-                            Toast.makeText(context, "Live Match in Progress!", Toast.LENGTH_SHORT).show()
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(6.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFF16A34A))
-                    ) {
-                        Text("SPECTATE", color = Color(0xFF16A34A), fontSize = 13.sp, fontWeight = FontWeight.Black)
-                    }
-                }
-
-                "RESULTS" -> {
-                    if (t.roomId.isNotBlank() && !t.roomId.startsWith("Unlocks")) {
-                        Text(
-                            "🏆 Winner / Info: ${t.roomId}",
-                            color = Color(0xFF16A34A),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                Toast.makeText(context, "Opening Match Highlights...", Toast.LENGTH_SHORT).show()
-                            },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(6.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
-                        ) {
-                            Text("WATCH MATCH", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-                        OutlinedButton(
-                            onClick = {},
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(6.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF6D28D9))
-                        ) {
-                            Text(
-                                if (joined) "JOINED" else "NOT JOINED",
-                                color = Color(0xFF6D28D9),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
+            Column(horizontalAlignment = Alignment.End) {
+                Text("SLOTS", color = Muted, fontSize = 10.sp)
+                Text(t.slots, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
+
+        Button(
+            onClick = onJoin,
+            enabled = !joined && tab != "RESULTS",
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (joined) DividerPurple else Pink,
+                disabledContainerColor = DividerPurple
+            )
+        ) {
+            Text(
+                text = when {
+                    joined -> "ALREADY JOINED"
+                    tab == "RESULTS" -> "MATCH ENDED"
+                    else -> "JOIN MATCH"
+                },
+                color = Color.White,
+                fontWeight = FontWeight.ExtraBold
+            )
+        }
+    }
+}
+
+}
+
+
+
+                        
+                         
     }
 }
 
