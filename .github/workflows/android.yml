@@ -27,14 +27,6 @@ jobs:
               mv "$SUBDIR"/* project/ 2>/dev/null || true
             fi
           fi
-          if [ -f project/app/build.gradle.kts ]; then
-            sed -i -E 's/(minSdk(Version)?[[:space:]]*=[[:space:]]*")?[0-9]+"/\124"/g' project/app/build.gradle.kts
-            sed -i -E 's/(minSdk(Version)?[[:space:]]*)[0-9]+/\124/g' project/app/build.gradle.kts
-          fi
-          if [ -f project/gradle/libs.versions.toml ]; then
-            sed -i -E 's/(minSdk[[:space:]]*=[[:space:]]*")[0-9]+"/\124"/g' project/gradle/libs.versions.toml
-            sed -i -E 's/kotlin = "2\.[01]\.0"/kotlin = "2.0.21"/g' project/gradle/libs.versions.toml
-          fi
           [ -f google-services.json ] && cp -f google-services.json project/app/google-services.json || true
           mkdir -p project/app/src/main/java/com/ksgbattle/app
           cp -f MainActivity.kt AdminScreen.kt WalletSystem.kt project/app/src/main/java/com/ksgbattle/app
@@ -56,9 +48,8 @@ jobs:
           ag = pathlib.Path("project/app/build.gradle.kts")
           if ag.exists():
               t = ag.read_text()
-              t = re.sub(r'jvmTarget\s*=\s*"24"', 'jvmTarget = "17"', t)
-              t = re.sub(r'JvmTarget\.JVM_24', 'JvmTarget.JVM_17', t)
-              t = re.sub(r'(jvmTarget\s*\|\s*target\s*=\s*)24\b', r'\g<1>17', t)
+              t = re.sub(r'\bminSdk\s*=\s*\d+', 'minSdk = 24', t)
+              t = re.sub(r'\bminSdkVersion\s*\(\s*\d+\s*\)', 'minSdkVersion(24)', t)
               if "google-services" not in t:
                   t = t.replace("plugins {", 'plugins {\n    id("com.google.gms.google-services")')
               if "firebase-bom" not in t:
@@ -110,4 +101,3 @@ jobs:
         with:
           name: ksg-battle-debug-apk
           path: project/app/build/outputs/apk/debug/app-debug.apk
-          
