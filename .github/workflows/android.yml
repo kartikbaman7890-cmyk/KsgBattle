@@ -21,36 +21,38 @@ jobs:
       - name: Setup Project & Launcher Icon
         run: |
           unzip -q KsgBattle_Phone_Build_Package.zip -d project
-          sed -i -E 's/(minSdk(Version)?[[:space:]]*=?[[:space:]]*)"?[0-9]+"?/\124/g' project/app/build.gradle* 2>/dev/null || true
-          sed -i -E 's/(minSdk(Version)?[[:space:]]+)[0-9]+/\124/g' project/app/build.gradle* 2>/dev/null || true
-          sed -i -E 's/(minSdk[[:space:]]*=[[:space:]]*")[0-9]+"/\124"/g' project/gradle/libs.versions.toml 2>/dev/null || true
-          sed -i -E 's/kotlin = "2\.0\.0"/kotlin = "2.0.21"/g' project/gradle/libs.versions.toml 2>/dev/null || true
+          sed -i -E 's/(minSdk(Version)?[[:space:]]*=[[:space:]]*")?[0-9]+"/\124"/g' project/app/build.gradle.kts
+          sed -i -E 's/(minSdk(Version)?[[:space:]]*)[0-9]+/\124/g' project/app/build.gradle.kts
+          sed -i -E 's/(minSdk[[:space:]]*=[[:space:]]*")[0-9]+"/\124"/g' project/gradle/libs.versions.toml
+          sed -i -E 's/kotlin = "2\.[01]\.0"/kotlin = "2.0.21"/g' project/gradle/libs.versions.toml
           cp -f google-services.json project/app/google-services.json
           mkdir -p project/app/src/main/java/com/ksgbattle/app
-          cp -f MainActivity.kt AdminScreen.kt WalletSystem.kt project/app/src/main/java/com/ksgbattle/app/
+          cp -f MainActivity.kt AdminScreen.kt WalletSystem.kt project/app/src/main/java/com/ksgbattle/app
           mkdir -p project/app/src/main/res/drawable
           cp -rf app/src/main/res/drawable/* project/app/src/main/res/drawable/
-          python3 -c "import PIL" 2>/dev/null || python3 -m pip install -q --break-system-packages pillow || python3 -m pip install -q pillow
+          rm -f project/app/src/main/res/drawable/keep.txt
+
+          python3 -c "import PIL" 2>/dev/null || python3 -m pip install -q --break-system-packages pillow
           python3 - << 'EOF'
           import pathlib, re, shutil
           from PIL import Image
 
           rg = pathlib.Path("project/build.gradle.kts")
           if rg.exists() and "google-services" not in rg.read_text():
-              rg.write_text(rg.read_text().replace("plugins {", 'plugins {\n    id("com.google.gms.google-services") version "4.4.2" apply false', 1))
+              rg.write_text(rg.read_text().replace("plugins {", "plugins {\n    id(\"com.google.gms.google-services\") version \"4.4.2\" apply false"))
 
           ag = pathlib.Path("project/app/build.gradle.kts")
           if ag.exists():
               t = ag.read_text()
               if "google-services" not in t:
-                  t = t.replace("plugins {", 'plugins {\n    id("com.google.gms.google-services")', 1)
+                  t = t.replace("plugins {", "plugins {\n    id(\"com.google.gms.google-services\")")
               if "firebase-bom" not in t:
-                  t = t.replace("dependencies {", 'dependencies {\n    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))\n    implementation("com.google.firebase:firebase-auth-ktx")\n    implementation("com.google.firebase:firebase-firestore-ktx")\n    implementation("com.google.zxing:core:3.5.3")', 1)
+                  t = t.replace("dependencies {", "dependencies {\n    implementation(platform(\"com.google.firebase:firebase-bom:33.7.0\"))")
               ag.write_text(t)
 
           img = None
           for p in sorted(pathlib.Path(".").rglob("*")):
-              if p.is_file() and not any(x in p.parts for x in [".git", "project", ".github"]) and p.suffix.lower() not in [".kt", ".json", ".md", ".zip", ".yml", ".yaml"]:
+              if p.is_file() and not any(x in p.parts for x in [".git", "project", ".github"]):
                   try:
                       c = Image.open(p).convert("RGBA")
                       if c.width >= 64 and c.height >= 64:
@@ -61,7 +63,7 @@ jobs:
 
           assert img is not None, "Logo image not found"
           res = pathlib.Path("project/app/src/main/res")
-          for d in res.glob("mipmap-anydpi*"):
+          for d in res.glob("mipmap-*dpi*"):
               shutil.rmtree(d, ignore_errors=True)
           for p in res.rglob("*ic_launcher*"):
               p.unlink(missing_ok=True)
@@ -76,14 +78,14 @@ jobs:
 
           for mf in pathlib.Path("project/app").rglob("AndroidManifest.xml"):
               mt = mf.read_text()
-              mt = re.sub(r'\s*android:(?:roundI|i)con="[^"]*"', '', mt)
-              mt = mt.replace("<application", '<application android:icon="@drawable/ksg_logo" android:roundIcon="@drawable/ksg_logo"', 1)
+              mt = re.sub(r'\s*android:(?:round)?[Ii]con="[^"]*"', "", mt)
+              mt = mt.replace("<application", '<application android:icon="@drawable/ksg_logo" android:roundIcon="@drawable/ksg_logo"')
               mf.write_text(mt)
           EOF
 
-      - run: gradle -p project :app:assembleDebug
+      - run: gradle -p project app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: KSG-BATTLE-WALLET-APK
+          name: ksg-battle-debug-apk
           path: project/app/build/outputs/apk/debug/app-debug.apk
           
