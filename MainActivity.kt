@@ -647,18 +647,42 @@ private fun AccountMenuCard(icon: ImageVector, title: String, badgeText: String?
         Icon(Icons.Default.KeyboardArrowRight, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
     }
 }
- @Composable
+@Composable
 private fun PlayScreen(
     tournaments: List<Tournament>,
     joinedIds: Set<String>,
     onJoin: (Tournament) -> Unit,
     onMyMatches: () -> Unit
 ) {
-    var selectedGame by remember { mutableStateOf("ALL") }
-    val games = listOf("ALL", "FREE FIRE", "BGMI", "COD")
-    val filtered = remember(tournaments, selectedGame) {
-        if (selectedGame == "ALL") tournaments
-        else tournaments.filter { it.game.equals(selectedGame, ignoreCase = true) }
+    var selectedStatus by remember { mutableStateOf("UPCOMING") }
+    var selectedCategory by remember { mutableStateOf<String?>(null) }
+
+    val gridCategories = listOf(
+        Triple("FULL MAP", "BR Classic", Color(0xFFFF4B6E)),
+        Triple("CS 1V1", "Clash Squad", Color(0xFF00C853)),
+        Triple("LW 1V1", "Lone Wolf", Color(0xFFFFB300)),
+        Triple("FF SQUAD", "4v4 Squad", Color(0xFF448AFF)),
+        Triple("CS 1V1 HEAD", "Only Headshot", Color(0xFFE040FB)),
+        Triple("LW HEAD", "Lone Wolf HS", Color(0xFFFF6D00)),
+        Triple("BR SURVIVAL", "Rank Push", Color(0xFF00E5FF)),
+        Triple("CS 2V2", "Duo Clash", Color(0xFF69F0AE)),
+        Triple("LW 2V2", "Duo Wolf", Color(0xFFFFD740)),
+        Triple("SUNDAY SPECIAL", "Mega Prize", Color(0xFFFF1744)),
+        Triple("CS 2V2 HEAD", "Duo Headshot", Color(0xFF7C4DFF)),
+        Triple("CS 4V4", "Custom 4v4", Color(0xFF1DE9B6))
+    )
+
+    val filtered = remember(tournaments, selectedStatus, selectedCategory) {
+        tournaments.filter { t ->
+            val stMatch = when (selectedStatus) {
+                "UPCOMING" -> t.status.equals("UPCOMING", true) || t.status.equals("OPEN", true)
+                "ONGOING" -> t.status.equals("ONGOING", true) || t.status.equals("LIVE", true)
+                "COMPLETED" -> t.status.equals("COMPLETED", true) || t.status.equals("ENDED", true)
+                else -> true
+            }
+            val catMatch = selectedCategory == null || t.game.equals(selectedCategory, ignoreCase = true)
+            stMatch && catMatch
+        }
     }
 
     Column(
@@ -669,66 +693,197 @@ private fun PlayScreen(
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(6.dp))
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF331559), CardBlue)))
-                .border(1.dp, Pink.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
-                .padding(16.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("SEASON 1 ESPORTS", color = Gold, fontWeight = FontWeight.Black, fontSize = 11.sp)
-                Text("DOMINATE THE ARENA", color = Color.White, fontWeight = FontWeight.Black, fontSize = 22.sp)
-                Text("Daily Free Fire, BGMI & COD Custom Rooms • Instant Room ID", color = Muted, fontSize = 12.sp)
-                Button(
-                    onClick = onMyMatches,
-                    colors = ButtonDefaults.buttonColors(containerColor = Pink),
-                    shape = RoundedCornerShape(10.dp)
+            Text(
+                "MATCH STATUS",
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Black
+            )
+            Text(
+                "My Matches →",
+                color = Gold,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable { onMyMatches() }
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf(
+                Triple("UPCOMING", "Upcoming", VerifiedGreen),
+                Triple("ONGOING", "Ongoing", Gold),
+                Triple("COMPLETED", "Completed", Pink)
+            ).forEach { (key, label, accent) ->
+                val active = selectedStatus == key
+                val count = tournaments.count { t ->
+                    when (key) {
+                        "UPCOMING" -> t.status.equals("UPCOMING", true) || t.status.equals("OPEN", true)
+                        "ONGOING" -> t.status.equals("ONGOING", true) || t.status.equals("LIVE", true)
+                        "COMPLETED" -> t.status.equals("COMPLETED", true) || t.status.equals("ENDED", true)
+                        else -> false
+                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (active) accent.copy(alpha = 0.22f) else CardBlue)
+                        .border(
+                            width = if (active) 1.5.dp else 1.dp,
+                            color = if (active) accent else DividerPurple,
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                        .clickable { selectedStatus = key }
+                        .padding(vertical = 10.dp, horizontal = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("MY ROOM ID & PASS", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(
+                        "$count",
+                        color = accent,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                    Text(
+                        label,
+                        color = if (active) Color.White else Muted,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            games.forEach { g ->
-                val active = selectedGame == g
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(if (active) Pink else CardBlue)
-                        .clickable { selectedGame = g }
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
+            Text(
+                "ESPORT GAMES",
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Black
+            )
+            if (selectedCategory != null) {
+                Text(
+                    "Show All (12)",
+                    color = Pink,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { selectedCategory = null }
+                )
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            gridCategories.chunked(3).forEach { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(g, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    rowItems.forEach { (catName, subTag, accent) ->
+                        val isSelected = selectedCategory == catName
+                        val catCount = tournaments.count { it.game.equals(catName, ignoreCase = true) }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (isSelected) Pink.copy(alpha = 0.24f) else CardBlue)
+                                .border(
+                                    width = if (isSelected) 1.5.dp else 1.dp,
+                                    color = if (isSelected) Gold else DividerPurple,
+                                    shape = RoundedCornerShape(14.dp)
+                                )
+                                .clickable {
+                                    selectedCategory = if (isSelected) null else catName
+                                }
+                                .padding(vertical = 12.dp, horizontal = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(accent.copy(alpha = 0.2f))
+                                    .border(1.dp, accent, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    catName.take(2),
+                                    color = accent,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Black
+                                )
+                            }
+                            Text(
+                                catName,
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1
+                            )
+                            Text(
+                                if (catCount > 0) "$catCount Matches" else subTag,
+                                color = if (catCount > 0) VerifiedGreen else Muted,
+                                fontSize = 9.sp,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
             }
         }
 
-        Text("LIVE TOURNAMENTS (${filtered.size})", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+        Text(
+            text = if (selectedCategory != null)
+                "$selectedCategory • $selectedStatus (${filtered.size})"
+            else
+                "$selectedStatus MATCHES (${filtered.size})",
+            color = Color.White,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Black
+        )
 
         if (filtered.isEmpty()) {
             Box(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(CardBlue).padding(24.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(CardBlue)
+                    .padding(22.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text("No live matches in this category yet.", color = Muted, fontSize = 13.sp)
+                Text(
+                    "No $selectedStatus matches${if (selectedCategory != null) " in $selectedCategory" else ""} yet.",
+                    color = Muted,
+                    fontSize = 13.sp
+                )
             }
         } else {
             filtered.forEach { t ->
-                TournamentItemCard(t = t, joined = joinedIds.contains(t.id), onJoin = { onJoin(t) })
+                TournamentItemCard(
+                    t = t,
+                    joined = joinedIds.contains(t.id),
+                    onJoin = { onJoin(t) }
+                )
             }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
     }
 }
+
 
 @Composable
 private fun TournamentItemCard(t: Tournament, joined: Boolean, onJoin: () -> Unit) {
