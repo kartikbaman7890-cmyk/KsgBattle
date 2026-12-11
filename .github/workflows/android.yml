@@ -56,6 +56,9 @@ jobs:
           ag = pathlib.Path("project/app/build.gradle.kts")
           if ag.exists():
               t = ag.read_text()
+              t = re.sub(r'jvmTarget\s*=\s*"24"', 'jvmTarget = "17"', t)
+              t = re.sub(r'JvmTarget\.JVM_24', 'JvmTarget.JVM_17', t)
+              t = re.sub(r'(jvmTarget\s*\|\s*target\s*=\s*)24\b', r'\g<1>17', t)
               if "google-services" not in t:
                   t = t.replace("plugins {", 'plugins {\n    id("com.google.gms.google-services")')
               if "firebase-bom" not in t:
