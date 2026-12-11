@@ -18,7 +18,7 @@ jobs:
         with:
           gradle-version: '8.9'
 
-            - name: Setup Project & Launcher Icon
+      - name: Setup Project & Launcher Icon
         run: |
           unzip -q KsgBattle_Phone_Build_Package.zip -d project
           if [ ! -f project/app/build.gradle.kts ]; then
@@ -27,10 +27,14 @@ jobs:
               mv "$SUBDIR"/* project/ 2>/dev/null || true
             fi
           fi
-          [ -f project/app/build.gradle.kts ] && sed -i -E 's/(minSdk(Version)?[[:space:]]*=[[:space:]]*")?[0-9]+"/\124"/g' project/app/build.gradle.kts || true
-          [ -f project/app/build.gradle.kts ] && sed -i -E 's/(minSdk(Version)?[[:space:]]*)[0-9]+/\124/g' project/app/build.gradle.kts || true
-          [ -f project/gradle/libs.versions.toml ] && sed -i -E 's/(minSdk[[:space:]]*=[[:space:]]*")[0-9]+"/\124"/g' project/gradle/libs.versions.toml || true
-          [ -f project/gradle/libs.versions.toml ] && sed -i -E 's/kotlin = "2\.[01]\.0"/kotlin = "2.0.21"/g' project/gradle/libs.versions.toml || true
+          if [ -f project/app/build.gradle.kts ]; then
+            sed -i -E 's/(minSdk(Version)?[[:space:]]*=[[:space:]]*")?[0-9]+"/\124"/g' project/app/build.gradle.kts
+            sed -i -E 's/(minSdk(Version)?[[:space:]]*)[0-9]+/\124/g' project/app/build.gradle.kts
+          fi
+          if [ -f project/gradle/libs.versions.toml ]; then
+            sed -i -E 's/(minSdk[[:space:]]*=[[:space:]]*")[0-9]+"/\124"/g' project/gradle/libs.versions.toml
+            sed -i -E 's/kotlin = "2\.[01]\.0"/kotlin = "2.0.21"/g' project/gradle/libs.versions.toml
+          fi
           [ -f google-services.json ] && cp -f google-services.json project/app/google-services.json || true
           mkdir -p project/app/src/main/java/com/ksgbattle/app
           cp -f MainActivity.kt AdminScreen.kt WalletSystem.kt project/app/src/main/java/com/ksgbattle/app
@@ -45,15 +49,17 @@ jobs:
 
           rg = pathlib.Path("project/build.gradle.kts")
           if rg.exists() and "google-services" not in rg.read_text():
-              rg.write_text(rg.read_text().replace("plugins {", "plugins {\n    id(\"com.google.gms.google-services\") version \"4.4.2\" apply false"))
+              txt = rg.read_text()
+              txt = txt.replace("plugins {", 'plugins {\n    id("com.google.gms.google-services") version "4.4.2" apply false')
+              rg.write_text(txt)
 
           ag = pathlib.Path("project/app/build.gradle.kts")
           if ag.exists():
               t = ag.read_text()
               if "google-services" not in t:
-                  t = t.replace("plugins {", "plugins {\n    id(\"com.google.gms.google-services\")")
+                  t = t.replace("plugins {", 'plugins {\n    id("com.google.gms.google-services")')
               if "firebase-bom" not in t:
-                  t = t.replace("dependencies {", "dependencies {\n    implementation(platform(\"com.google.firebase:firebase-bom:33.7.0\"))")
+                  t = t.replace("dependencies {", 'dependencies {\n    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))')
               ag.write_text(t)
 
           img = None
@@ -75,7 +81,14 @@ jobs:
               p.unlink(missing_ok=True)
           (res / "drawable").mkdir(parents=True, exist_ok=True)
           img.resize((512, 512)).save(res / "drawable/ksg_logo.png")
-          for f, sz in [("mipmap-mdpi", 48), ("mipmap-hdpi", 72), ("mipmap-xhdpi", 96), ("mipmap-xxhdpi", 144), ("mipmap-xxxhdpi", 192)]:
+          sizes = [
+              ("mipmap-mdpi", 48),
+              ("mipmap-hdpi", 72),
+              ("mipmap-xhdpi", 96),
+              ("mipmap-xxhdpi", 144),
+              ("mipmap-xxxhdpi", 192),
+          ]
+          for f, sz in sizes:
               d = res / f
               d.mkdir(parents=True, exist_ok=True)
               r = img.resize((sz, sz))
@@ -88,7 +101,6 @@ jobs:
               mt = mt.replace("<application", '<application android:icon="@drawable/ksg_logo" android:roundIcon="@drawable/ksg_logo"')
               mf.write_text(mt)
           EOF
-          
 
       - run: gradle -p project app:assembleDebug
       - uses: actions/upload-artifact@v4
