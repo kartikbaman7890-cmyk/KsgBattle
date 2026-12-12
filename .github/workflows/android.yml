@@ -72,9 +72,10 @@ jobs:
                   ls[56] = re.sub(r'if\s*\((.+)\)', r'if ((\1) != null)', ls[56], count=1)
                   ws.write_text("\n".join(ls) + "\n")
 
-          def find_enclosing_call(src, pos, names):
+          def find_innermost_call(src, pos, names, max_span=2200):
               pat = re.compile(r'\b(?:' + '|'.join(names) + r')\b')
               best = None
+              best_span = max_span + 1
               for m in pat.finditer(src[:pos]):
                   idx = m.end()
                   while idx < len(src) and src[idx] in ' \t\r\n': idx += 1
@@ -92,8 +93,10 @@ jobs:
                           if src[j] == '{': bd += 1
                           elif src[j] == '}': bd -= 1
                           j += 1
-                      if j > pos:
+                      span = j - m.start()
+                      if j > pos and span < best_span:
                           best = (m.start(), idx + 1, j, m.group(0))
+                          best_span = span
               return best
 
           src_dir = pathlib.Path("project/app/src/main/java/com/ksgbattle/app")
@@ -101,19 +104,12 @@ jobs:
               txt = kt.read_text()
               changed = False
 
-              new_txt = re.sub(r'\b1150\.0([fF]?)\b', r'0.0\1', txt)
-              new_txt = re.sub(r'\b1150([LfF]?)\b', r'0\1', new_txt)
-              new_txt = re.sub(r'(bonusEarned\s*[:=][^\n=]*?)\b1000([LfF]?)\b', r'\g<1>0\2', new_txt, flags=re.I)
-              new_txt = re.sub(r'(get(?:Long|Double)\(\s*"(?:coins|deposit|winning|bonus|balance)"\s*\)\s*\?:\s*)\d+(?:\.\d+)?([LfFdD]?)', lambda x: x.group(1) + ('0.0' if '.' in x.group(0) else '0') + x.group(2), new_txt)
-              if new_txt != txt:
-                  txt = new_txt
-                  changed = True
-
-              for _ in range(3):
-                  dc_hit = re.search(r'DAILY\s+CHECK-IN|CLAIM\s+\+50|free\s+bonus\s+coins\s+every\s+day', txt, re.I)
+              # 1. Sirf chhota Daily Check-in card hatao (outer screen nahi)
+              for _ in range(2):
+                  dc_hit = re.search(r'DAILY\s+CHECK-IN|CLAIM\s+\+50', txt, re.I)
                   if not dc_hit:
                       break
-                  enc = find_enclosing_call(txt, dc_hit.start(), ["Card", "Surface", "Column", "Box"])
+                  enc = find_innermost_call(txt, dc_hit.start(), ["Card", "Surface", "Column", "Box"], max_span=1600)
                   if enc:
                       st, _, en, kind = enc
                       txt = txt[:st] + "Spacer(Modifier.height(0.dp))" + txt[en:]
@@ -122,23 +118,38 @@ jobs:
                   else:
                       break
 
-              earn_hit = re.search(r'INVITE\s+FRIENDS|REFER\s*&\s*EARN|Total\s+Bonus\s+Earned', txt, re.I)
+              # 2. Earn tab mein banners sirf innermost LazyColumn/Column mein daalo
+              earn_hit = re.search(r'INVITE\s+FRIENDS|REFER\s*&\s*EARN', txt, re.I)
               if earn_hit and "KsgEarnWhatsAppBanners()" not in txt:
-                  enc = find_enclosing_call(txt, earn_hit.start(), ["LazyColumn", "Column"])
+                  enc = find_innermost_call(txt, earn_hit.start(), ["LazyColumn", "Column"], max_span=6000)
                   if enc:
                       _, bs, _, kind = enc
                       txt = txt[:bs] + ("\n    item { KsgEarnWhatsAppBanners() }\n" if kind == "LazyColumn" else "\n    KsgEarnWhatsAppBanners()\n") + txt[bs:]
                       print(f"PATCHED EARN ({kind}) in {kt.name}")
                       changed = True
 
-              sup_hit = re.search(r'24/7\s+Player\s+Support|veerff56789@gmail\.com|Contact\s+Admin\s+with\s+your', txt, re.I)
-              if sup_hit and "KsgSupportCenterContent(" not in txt:
-                  enc = find_enclosing_call(txt, sup_hit.start(), ["Card", "Surface", "Column", "Box"])
-                  if enc:
-                      st, _, en, kind = enc
-                      txt = txt[:st] + "KsgSupportCenterContent(onBack = null)" + txt[en:]
-                      print(f"PATCHED SUPPORT ({kind}) in {kt.name}")
+              # 3. Support Center sirf Support function ya chhote Support card ke andar
+              sup_fn = re.search(r'@Composable\s+(?:private\s+|internal\s+)?fun\s+\w*Support\w*\s*\([^)]*\)\s*\{', txt)
+              if sup_fn and "KsgSupportCenterContent(" not in txt:
+                  s_idx = sup_fn.end()
+                  bd, j = 1, s_idx
+                  while j < len(txt) and bd > 0:
+                      if txt[j] == '{': bd += 1
+                      elif txt[j] == '}': bd -= 1
+                      j += 1
+                  if (j - s_idx) < 4000:
+                      txt = txt[:s_idx] + "\n    KsgSupportCenterContent(onBack = null)\n" + txt[j - 1:]
+                      print(f"PATCHED SUPPORT FN in {kt.name}")
                       changed = True
+              elif "KsgSupportCenterContent(" not in txt:
+                  sup_hit = re.search(r'24/7\s+Player\s+Support|veerff56789@gmail\.com', txt, re.I)
+                  if sup_hit:
+                      enc = find_innermost_call(txt, sup_hit.start(), ["Card", "Surface", "Column", "Box"], max_span=1400)
+                      if enc:
+                          st, _, en, kind = enc
+                          txt = txt[:st] + "KsgSupportCenterContent(onBack = null)" + txt[en:]
+                          print(f"PATCHED SUPPORT CARD ({kind}) in {kt.name}")
+                          changed = True
 
               if changed:
                   if "import com.ksgbattle.app.R" not in txt:
@@ -149,20 +160,6 @@ jobs:
           m = re.sub(r'^\s*import\s+android\.R\s*$', '', ma.read_text(), flags=re.MULTILINE)
           if "import com.ksgbattle.app.R" not in m:
               m = re.sub(r'(package\s+com\.ksgbattle\.app\s*\n)', r'\1import com.ksgbattle.app.R\n', m, count=1)
-          m = re.sub(r'@Composable\s+private fun PlayScreen\([\s\S]*?(?=private data class ModeVisual\()', '', m, count=1)
-          sc = '''Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-              listOf(Triple("Upcoming", "UPCOMING", 0xFFDC143CL), Triple("Ongoing", "ONGOING", 0xFFB91C1CL), Triple("Completed", "RESULTS", 0xFFD97706L)).forEach { (lb, tk, col) ->
-                  Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Color(0xFF180A10)).border(1.dp, Color(0xFFDC143C).copy(alpha = 0.45f), RoundedCornerShape(10.dp)).clickable { selectedTab = tk; openedCategory = "ALL" }.padding(vertical = 14.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                      Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(Color(col)), contentAlignment = Alignment.Center) {
-                          Icon(when (tk) { "UPCOMING" -> Icons.Default.DateRange; "ONGOING" -> Icons.Default.Refresh; else -> Icons.Default.Check }, lb, tint = Color.White, modifier = Modifier.size(22.dp))
-                      }
-                      Text(lb, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                  }
-              }
-          }'''
-          bp = re.compile(r'(?://[^\n]*Solo[^\n]*\n\s*)?listOf\(\s*Triple\("SOLO BATTLE"[\s\S]*?(?=(?://[^\n]*3x[^\n]*\n\s*)?Column\(verticalArrangement\s*=\s*Arrangement\.spacedBy\(10\.dp\)\)\s*\{\s*gridCategories\.chunked)', re.MULTILINE)
-          m, _ = bp.subn(lambda _: sc + "\n          ", m, count=1)
-          m = m.replace('it.game.equals(activeCat, ignoreCase = true) ||', 'activeCat == "ALL" || it.game.equals(activeCat, ignoreCase = true) ||')
 
           helpers = '''
           fun openKsgLink(ctx: android.content.Context, url: String) {
@@ -180,7 +177,7 @@ jobs:
               Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                   repeat(3) {
                       Box(
-                          Modifier.fillMaxWidth().height(155.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF12060B)).border(1.5.dp, Color(0xFFDC143C).copy(alpha = 0.7f), RoundedCornerShape(12.dp)).clickable { openKsgLink(waCtx, "__WA_GROUP__") },
+                          Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF12060B)).border(1.5.dp, Color(0xFFDC143C).copy(alpha = 0.7f), RoundedCornerShape(12.dp)).clickable { openKsgLink(waCtx, "__WA_GROUP__") },
                           contentAlignment = Alignment.BottomCenter
                       ) {
                           Image(painterResource(R.drawable.ksg_logo), "KSG Battle WhatsApp Group", Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop, alpha = 0.9f)
@@ -215,18 +212,14 @@ jobs:
                           drawRoundRect(Color.White, topLeft = androidx.compose.ui.geometry.Offset(w * 0.12f, h * 0.18f), size = androidx.compose.ui.geometry.Size(w * 0.76f, h * 0.54f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.14f, w * 0.14f))
                           val p = androidx.compose.ui.graphics.Path().apply { moveTo(w * 0.28f, h * 0.7f); lineTo(w * 0.22f, h * 0.88f); lineTo(w * 0.44f, h * 0.7f); close() }
                           drawPath(p, Color.White)
-                          drawLine(Color(0xFF06B6D4), androidx.compose.ui.geometry.Offset(w * 0.28f, h * 0.38f), androidx.compose.ui.geometry.Offset(w * 0.72f, h * 0.38f), strokeWidth = w * 0.08f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                          drawLine(Color(0xFF06B6D4), androidx.compose.ui.geometry.Offset(w * 0.28f, h * 0.54f), androidx.compose.ui.geometry.Offset(w * 0.56f, h * 0.54f), strokeWidth = w * 0.08f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
                       }
                       "TG" -> {
                           val p = androidx.compose.ui.graphics.Path().apply { moveTo(w * 0.88f, h * 0.18f); lineTo(w * 0.1f, h * 0.48f); lineTo(w * 0.42f, h * 0.60f); lineTo(w * 0.74f, h * 0.84f); close() }
                           drawPath(p, Color.White)
-                          drawLine(Color(0xFF0284C7), androidx.compose.ui.geometry.Offset(w * 0.42f, h * 0.60f), androidx.compose.ui.geometry.Offset(w * 0.78f, h * 0.28f), strokeWidth = w * 0.07f)
                       }
                       "IG" -> {
                           drawRoundRect(Color.White, topLeft = androidx.compose.ui.geometry.Offset(w * 0.14f, h * 0.14f), size = androidx.compose.ui.geometry.Size(w * 0.72f, h * 0.72f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.2f, w * 0.2f), style = st)
                           drawCircle(Color.White, radius = w * 0.17f, style = st)
-                          drawCircle(Color.White, radius = w * 0.05f, center = androidx.compose.ui.geometry.Offset(w * 0.7f, h * 0.3f))
                       }
                       else -> {
                           drawRoundRect(Color.White, topLeft = androidx.compose.ui.geometry.Offset(w * 0.12f, h * 0.24f), size = androidx.compose.ui.geometry.Size(w * 0.76f, h * 0.52f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.1f, w * 0.1f), style = st)
@@ -259,22 +252,13 @@ jobs:
                           Text("Support Center", color = Color(0xFF0F1754), fontSize = 27.sp, fontWeight = FontWeight.Black)
                           Text("We're here to help you 24/7", color = Color(0xFF6B7280), fontSize = 13.sp, fontWeight = FontWeight.Medium)
                       }
-                      androidx.compose.foundation.Canvas(Modifier.size(64.dp)) {
-                          val w = size.width; val h = size.height
-                          val p = Color(0xFF6200EA)
-                          val st = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.09f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                          drawArc(p, startAngle = 180f, sweepAngle = 180f, useCenter = false, topLeft = androidx.compose.ui.geometry.Offset(w * 0.14f, h * 0.08f), size = androidx.compose.ui.geometry.Size(w * 0.72f, h * 0.56f), style = st)
-                          drawRoundRect(p, topLeft = androidx.compose.ui.geometry.Offset(w * 0.08f, h * 0.34f), size = androidx.compose.ui.geometry.Size(w * 0.12f, h * 0.24f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(8f, 8f))
-                          drawRoundRect(p, topLeft = androidx.compose.ui.geometry.Offset(w * 0.80f, h * 0.34f), size = androidx.compose.ui.geometry.Size(w * 0.12f, h * 0.24f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(8f, 8f))
-                          drawCircle(p, radius = w * 0.17f, center = androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.42f))
-                          drawArc(p, startAngle = 180f, sweepAngle = 180f, useCenter = true, topLeft = androidx.compose.ui.geometry.Offset(w * 0.18f, h * 0.62f), size = androidx.compose.ui.geometry.Size(w * 0.64f, h * 0.58f))
-                          drawArc(p, startAngle = 0f, sweepAngle = 95f, useCenter = false, topLeft = androidx.compose.ui.geometry.Offset(w * 0.48f, h * 0.42f), size = androidx.compose.ui.geometry.Size(w * 0.36f, h * 0.2f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.05f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                      Box(Modifier.size(56.dp).clip(CircleShape).background(Color(0xFFEDE9FE)), contentAlignment = Alignment.Center) {
+                          Icon(Icons.Default.Call, "Support", tint = Color(0xFF6200EA), modifier = Modifier.size(30.dp))
                       }
                   }
-                  Spacer(Modifier.height(2.dp))
                   items.forEach { (title, sub, meta) ->
                       val isLive = title == "Telegram Support"
-                                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).border(1.dp, Color(0xFFECEEF2), RoundedCornerShape(18.dp)).clickable { openKsgLink(ctx, meta.third) }.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                      Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).border(1.dp, Color(0xFFECEEF2), RoundedCornerShape(18.dp)).clickable { openKsgLink(ctx, meta.third) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                           Box(Modifier.size(44.dp)) {
                               Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(meta.second)), contentAlignment = Alignment.Center) {
                                   SupportBadgeGlyph(meta.first)
@@ -291,7 +275,6 @@ jobs:
                           Text("›", color = Color(0xFF9CA3AF), fontSize = 22.sp, fontWeight = FontWeight.Bold)
                       }
                   }
-                  Spacer(Modifier.height(4.dp))
                   Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFFF3E5F5)).padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                           Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -315,50 +298,9 @@ jobs:
           }
           '''.replace("__WA_GROUP__", WA_GROUP_URL).replace("__WA_CHAT__", WA_CHAT_URL).replace("__TG_URL__", TG_URL).replace("__EMAIL__", SUPPORT_EMAIL)
           m = m + "\n" + helpers
-          reset_coins = '''LaunchedEffect(Unit) {
-                runCatching {
-                    com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid?.let { u ->
-                        com.google.firebase.firestore.FirebaseFirestore.getInstance().collection("users").document(u)
-                            .update(mapOf("coins" to 0L, "deposit" to 0L, "winning" to 0L, "bonus" to 0L))
-                    }
-                }
-            }
-            '''
-          m = re.sub(r'(setContent\s*\{\s*)', r'\1' + reset_coins + r'var showKsgSupport by remember { mutableStateOf(false) }\n            if (showKsgSupport) { KsgSupportDialog { showKsgSupport = false } }\n            ', m, count=1)
+          m = re.sub(r'(setContent\s*\{\s*)', r'\1var showKsgSupport by remember { mutableStateOf(false) }\n            if (showKsgSupport) { KsgSupportDialog { showKsgSupport = false } }\n            ', m, count=1)
           m = re.sub(r'onSupport\s*=\s*\{[^}]*\}', 'onSupport = { showKsgSupport = true }', m)
-
-          out, depth, i, n = [], 0, 0, len(m)
-          lc = bc = st = ts = chq = False
-          while i < n:
-              c, nx = m[i], (m[i + 1] if i + 1 < n else '')
-              if lc:
-                  out.append(c); lc = (c != '\n')
-              elif bc:
-                  out.append(c)
-                  if c == '*' and nx == '/': out.append(nx); i += 1; bc = False
-              elif ts:
-                  out.append(c)
-                  if m[i:i + 3] == '"""': out.append('""'); i += 2; ts = False
-              elif st:
-                  out.append(c)
-                  if c == '\\' and i + 1 < n: out.append(nx); i += 1
-                  elif c == '"': st = False
-              elif chq:
-                  out.append(c)
-                  if c == '\\' and i + 1 < n: out.append(nx); i += 1
-                  elif c == "'": chq = False
-              else:
-                  if c == '/' and nx == '/': out.append('//'); i += 1; lc = True
-                  elif c == '/' and nx == '*': out.append('/*'); i += 1; bc = True
-                  elif m[i:i + 3] == '"""': out.append('"""'); i += 2; ts = True
-                  elif c == '"': out.append(c); st = True
-                  elif c == "'": out.append(c); chq = True
-                  elif c == '{': depth += 1; out.append(c)
-                  elif c == '}':
-                      if depth > 0: depth -= 1; out.append(c)
-                  else: out.append(c)
-              i += 1
-          ma.write_text(''.join(out))
+          ma.write_text(m)
 
           img = next(Image.open(p).convert("RGBA") for p in sorted(pathlib.Path(".").rglob("*")) if p.is_file() and not any(x in p.parts for x in [".git", "project", ".github"]) and p.suffix.lower() in [".png", ".jpg", ".jpeg", ".webp"])
           res = pathlib.Path("project/app/src/main/res")
@@ -379,4 +321,3 @@ jobs:
         with:
           name: ksg-battle-debug-apk
           path: project/app/build/outputs/apk/debug/app-debug.apk
-          
