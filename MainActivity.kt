@@ -399,6 +399,7 @@ private fun PrimexTopBar(
     onSupportClick: () -> Unit,
     onWalletClick: () -> Unit
 ) {
+        val headerContext = androidx.compose.ui.platform.LocalContext.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -406,25 +407,45 @@ private fun PrimexTopBar(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(CardBlue)
-                .border(1.5.dp, Pink, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            BrandLogo(size = 36, circular = true)
-        }
-
-        Column(
+        Row(
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 10.dp)
+                .clickable {
+                    val siteUri = android.net.Uri.parse("https://kartikbaman7890-cmyk.github.io/KsgBattle/")
+                    val chromeIntent = android.content.Intent(android.content.Intent.ACTION_VIEW, siteUri).apply {
+                        setPackage("com.android.chrome")
+                        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    try {
+                        headerContext.startActivity(chromeIntent)
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        val fallbackIntent = android.content.Intent(android.content.Intent.ACTION_VIEW, siteUri).apply {
+                            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        headerContext.startActivity(fallbackIntent)
+                    }
+                },
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Welcome Back,", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            Text("KSG Battle", color = Pink, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(CardBlue)
+                    .border(1.5.dp, Pink, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                BrandLogo(size = 36, circular = true)
+            }
+
+            Column(
+                modifier = Modifier.padding(start = 10.dp)
+            ) {
+                Text("Welcome Back,", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Text("KSG Battle", color = Pink, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+            }
         }
+        
 
         IconButton(onClick = onSupportClick, modifier = Modifier.size(36.dp)) {
             Icon(Icons.Default.HeadsetMic, contentDescription = "Support", tint = Color.White, modifier = Modifier.size(22.dp))
