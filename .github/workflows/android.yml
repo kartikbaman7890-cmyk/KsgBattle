@@ -42,7 +42,7 @@ jobs:
           WA_GROUP_URL = "https://whatsapp.com/channel/0029Vb9hANwKmCPXodihOn0M"
           WA_CHAT_URL = "https://wa.me/918053827563"
           TG_URL = "https://t.me/ksgbattle_support"
-          
+
           rg = pathlib.Path("project/build.gradle.kts")
           if rg.exists() and "google-services" not in rg.read_text():
               rg.write_text(rg.read_text().replace("plugins {", 'plugins {\n    id("com.google.gms.google-services") version "4.4.2" apply false'))
@@ -77,39 +77,39 @@ jobs:
               m = re.sub(r'(package\s+com\.ksgbattle\.app\s*\n)', r'\1import com.ksgbattle.app.R\n', m, count=1)
           m = re.sub(r'@Composable\s+private fun PlayScreen\([\s\S]*?(?=private data class ModeVisual\()', '', m, count=1)
 
-          sc = f'''Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {{
+          sc = '''Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
               val waCtx = LocalContext.current
-              repeat(3) {{ idx ->
+              repeat(3) {
                   Box(
                       Modifier
                           .fillMaxWidth()
                           .height(175.dp)
                           .clip(RoundedCornerShape(10.dp))
                           .background(Color(0xFF0A0F1A))
-                          .clickable {{ openKsgLink(waCtx, "{WA_GROUP_URL}") }},
+                          .clickable { openKsgLink(waCtx, "__WA_GROUP__") },
                       contentAlignment = Alignment.Center
-                  ) {{
+                  ) {
                       Image(
                           painterResource(R.drawable.ksg_logo),
-                          "KSG Battle Banner ${{idx + 1}}",
+                          "KSG Battle Banner",
                           Modifier.fillMaxSize(),
                           contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                           alpha = 0.88f
                       )
                       Box(Modifier.fillMaxSize().background(Color(0x28000000)))
-                  }}
-              }}
-          }}
-          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {{
-              listOf(Triple("Upcoming", "UPCOMING", 0xFF00D2B8L), Triple("Ongoing", "ONGOING", 0xFF00BFA5L), Triple("Completed", "RESULTS", 0xFF00C853L)).forEach {{ (lb, tk, col) ->
-                  Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Color.White).clickable {{ selectedTab = tk; openedCategory = "ALL" }}.padding(vertical = 14.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {{
-                      Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(Color(col)), contentAlignment = Alignment.Center) {{
-                          Icon(when (tk) {{ "UPCOMING" -> Icons.Default.DateRange; "ONGOING" -> Icons.Default.Refresh; else -> Icons.Default.Check }}, lb, tint = Color.White, modifier = Modifier.size(22.dp))
-                      }}
+                  }
+              }
+          }
+          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+              listOf(Triple("Upcoming", "UPCOMING", 0xFF00D2B8L), Triple("Ongoing", "ONGOING", 0xFF00BFA5L), Triple("Completed", "RESULTS", 0xFF00C853L)).forEach { (lb, tk, col) ->
+                  Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Color.White).clickable { selectedTab = tk; openedCategory = "ALL" }.padding(vertical = 14.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                      Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(Color(col)), contentAlignment = Alignment.Center) {
+                          Icon(when (tk) { "UPCOMING" -> Icons.Default.DateRange; "ONGOING" -> Icons.Default.Refresh; else -> Icons.Default.Check }, lb, tint = Color.White, modifier = Modifier.size(22.dp))
+                      }
                       Text(lb, color = Color(0xFF1A1A1A), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                  }}
-              }}
-          }}'''
+                  }
+              }
+          }'''.replace("__WA_GROUP__", WA_GROUP_URL)
           bp = re.compile(r'(?://[^\n]*Solo[^\n]*\n\s*)?listOf\(\s*Triple\("SOLO BATTLE"[\s\S]*?(?=(?://[^\n]*3x[^\n]*\n\s*)?Column\(verticalArrangement\s*=\s*Arrangement\.spacedBy\(10\.dp\)\)\s*\{\s*gridCategories\.chunked)', re.MULTILINE)
           m, nr = bp.subn(lambda _: sc + "\n          ", m, count=1)
           assert nr == 1 and '"SOLO BATTLE"' not in m
@@ -308,86 +308,86 @@ jobs:
           m, njd = jp.subn(lambda _: jd + "\n\n", m, count=1)
           assert njd == 1
 
-          helpers_and_splash = f'''
-          private fun openKsgLink(ctx: android.content.Context, url: String) {{
-              try {{
+          helpers_and_splash = '''
+          private fun openKsgLink(ctx: android.content.Context, url: String) {
+              try {
                   val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
                   ctx.startActivity(android.content.Intent.createChooser(intent, "Open with"))
-              }} catch (_: Exception) {{
+              } catch (_: Exception) {
                   Toast.makeText(ctx, "Link open karne ke liye WhatsApp ya Telegram install karein", Toast.LENGTH_SHORT).show()
-              }}
-          }}
+              }
+          }
 
           @Composable
-          private fun KsgSupportDialog(onDismiss: () -> Unit) {{
+          private fun KsgSupportDialog(onDismiss: () -> Unit) {
               val ctx = LocalContext.current
               AlertDialog(
                   onDismissRequest = onDismiss,
                   containerColor = CardBlue,
-                  title = {{ Text("KSG Support Center", color = Color.White, fontWeight = FontWeight.ExtraBold) }},
-                  text = {{
-                      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {{
+                  title = { Text("KSG Support Center", color = Color.White, fontWeight = FontWeight.ExtraBold) },
+                  text = {
+                      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                           Text("Match, deposit ya withdrawal mein koi bhi problem ho toh seedha contact karein:", color = Muted, fontSize = 12.sp)
-                          Button(onClick = {{ openKsgLink(ctx, "{WA_GROUP_URL}") }}, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366))) {{
+                          Button(onClick = { openKsgLink(ctx, "__WA_GROUP__") }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366))) {
                               Text("Join WhatsApp Group", color = Color.White, fontWeight = FontWeight.Bold)
-                          }}
-                          Button(onClick = {{ openKsgLink(ctx, "{WA_CHAT_URL}") }}, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF128C7E))) {{
+                          }
+                          Button(onClick = { openKsgLink(ctx, "__WA_CHAT__") }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF128C7E))) {
                               Text("WhatsApp Direct Support", color = Color.White, fontWeight = FontWeight.Bold)
-                          }}
-                          Button(onClick = {{ openKsgLink(ctx, "{TG_URL}") }}, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0088CC))) {{
+                          }
+                          Button(onClick = { openKsgLink(ctx, "__TG_URL__") }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0088CC))) {
                               Text("Telegram Support", color = Color.White, fontWeight = FontWeight.Bold)
-                          }}
-                      }}
-                  }},
-                  confirmButton = {{ TextButton(onClick = onDismiss) {{ Text("Close", color = Color.White) }} }}
+                          }
+                      }
+                  },
+                  confirmButton = { TextButton(onClick = onDismiss) { Text("Close", color = Color.White) } }
               )
-          }}
+          }
 
           @Composable
-          private fun KsgSplashOverlay(onFinish: () -> Unit) {{
-              LaunchedEffect(Unit) {{
+          private fun KsgSplashOverlay(onFinish: () -> Unit) {
+              LaunchedEffect(Unit) {
                   kotlinx.coroutines.delay(2500L)
                   onFinish()
-              }}
-              androidx.compose.ui.window.Dialog(onDismissRequest = onFinish, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {{
-                  Box(Modifier.fillMaxSize().background(Color(0xFF021B4D)).clickable {{ onFinish() }}) {{
+              }
+              androidx.compose.ui.window.Dialog(onDismissRequest = onFinish, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+                  Box(Modifier.fillMaxSize().background(Color(0xFF021B4D)).clickable { onFinish() }) {
                       Image(painterResource(R.drawable.banner_solo), "KSG Battle", Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                       Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x66003999), Color(0x44001B4D), Color(0xEE00123A), Color(0xFF001442)))))
-                      Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {{
-                          Box(Modifier.size(86.dp).clip(CircleShape).background(Color(0xFF04142E)).border(2.5.dp, Color(0xFF60A5FA), CircleShape), contentAlignment = Alignment.Center) {{
+                      Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+                          Box(Modifier.size(86.dp).clip(CircleShape).background(Color(0xFF04142E)).border(2.5.dp, Color(0xFF60A5FA), CircleShape), contentAlignment = Alignment.Center) {
                               Image(painterResource(R.drawable.ksg_logo), "KSG Logo", Modifier.fillMaxSize().padding(4.dp).clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                          }}
+                          }
                           Spacer(Modifier.height(10.dp))
                           Text("KSG BATTLE", color = Color(0xFF67E8F9), fontSize = 38.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
                           Spacer(Modifier.height(4.dp))
-                          Box(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFF0284C7), Color.Transparent))).padding(vertical = 4.dp), contentAlignment = Alignment.Center) {{
+                          Box(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFF0284C7), Color.Transparent))).padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
                               Text("PLAY HARD WIN BIG", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
-                          }}
+                          }
                           Spacer(Modifier.height(10.dp))
                           Box(Modifier.fillMaxWidth(0.76f).height(2.dp).background(Color.White.copy(alpha = 0.85f)))
                           Spacer(Modifier.height(8.dp))
                           listOf(
                               listOf("NO 1\\nPLATFORM", "ONLY LEGIT\\nPLAYERS", "BEST CUSTOMER\\nSUPPORT"),
                               listOf("FAST\\nWITHDRAWAL", "4+ RATING", "100% SAFE\\n& TRUSTED")
-                          ).forEach {{ rowItems ->
-                              Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {{
-                                  rowItems.forEach {{ badge ->
-                                      Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(8.dp)).background(Brush.verticalGradient(listOf(Color(0xFFFFF59D), Color(0xFFFFCA28)))).border(1.5.dp, Color(0xFFF57F17), RoundedCornerShape(8.dp)).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {{
+                          ).forEach { rowItems ->
+                              Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                  rowItems.forEach { badge ->
+                                      Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(8.dp)).background(Brush.verticalGradient(listOf(Color(0xFFFFF59D), Color(0xFFFFCA28)))).border(1.5.dp, Color(0xFFF57F17), RoundedCornerShape(8.dp)).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
                                           Text(badge, color = Color(0xFF111827), fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Black, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                                      }}
-                                  }}
-                              }}
+                                      }
+                                  }
+                              }
                               Spacer(Modifier.height(8.dp))
-                          }}
+                          }
                           Spacer(Modifier.height(8.dp))
-                          Box(Modifier.fillMaxWidth(0.74f).clip(RoundedCornerShape(4.dp)).background(Color(0xFF0057C2)).padding(vertical = 10.dp), contentAlignment = Alignment.Center) {{
+                          Box(Modifier.fillMaxWidth(0.74f).clip(RoundedCornerShape(4.dp)).background(Color(0xFF0057C2)).padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
                               Text("WELCOME !", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
-                          }}
-                      }}
-                  }}
-              }}
-          }}
-          '''
+                          }
+                      }
+                  }
+              }
+          }
+          '''.replace("__WA_GROUP__", WA_GROUP_URL).replace("__WA_CHAT__", WA_CHAT_URL).replace("__TG_URL__", TG_URL)
           m = m + "\n" + helpers_and_splash
           m = re.sub(r'(setContent\s*\{\s*)', r'\1var showKsgSplash by remember { mutableStateOf(true) }\n            var showKsgSupport by remember { mutableStateOf(false) }\n            if (showKsgSplash) { KsgSplashOverlay { showKsgSplash = false } }\n            if (showKsgSupport) { KsgSupportDialog { showKsgSupport = false } }\n            ', m, count=1)
           m = re.sub(r'onSupport\s*=\s*\{[^}]*\}', 'onSupport = { showKsgSupport = true }', m)
