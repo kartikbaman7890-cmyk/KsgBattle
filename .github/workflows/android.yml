@@ -72,6 +72,30 @@ jobs:
                   lines[56] = re.sub(r'if\s*\((.+)\)', r'if ((\1) != null)', lines[56], count=1)
                   ws.write_text("\n".join(lines) + "\n")
 
+          ma = pathlib.Path("project/app/src/main/java/com/ksgbattle/app/MainActivity.kt")
+          if ma.exists():
+              mlines = ma.read_text().splitlines()
+              # Fix missing closing brace before PlayScreen section (around line 785-795)
+              fixed = []
+              depth = 0
+              inserted_close = False
+              for idx, line in enumerate(mlines):
+                  if not inserted_close and idx >= 780 and depth > 0 and (
+                      line.startswith("private data class")
+                      or line.startswith("private class")
+                      or line.startswith("private enum class")
+                      or (line.startswith("@Composable") and idx + 1 < len(mlines) and "PlayScreen" in mlines[idx + 1])
+                  ):
+                      fixed.append("}" * depth)
+                      depth = 0
+                      inserted_close = True
+                  fixed.append(line)
+                  clean = re.sub(r'//.*|".*?"', '', line)
+                  depth += clean.count("{") - clean.count("}")
+                  if depth < 0:
+                      depth = 0
+              ma.write_text("\n".join(fixed) + "\n")
+
           img = None
           for p in sorted(pathlib.Path(".").rglob("*")):
               if p.is_file() and not any(x in p.parts for x in [".git", "project", ".github"]):
