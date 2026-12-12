@@ -170,7 +170,8 @@ jobs:
               val code = t.id.filter { it.isDigit() }.takeLast(5).ifEmpty { ((t.id.hashCode() and 0x7FFFFFFF) % 90000 + 10000).toString() }
               val hdr = if ("|" in t.title) t.title.uppercase() else "${t.game.uppercase()} | ${tp.uppercase()} | #$code"
               val sn = Regex("""\\d+""").findAll(t.slots).map { it.value.toIntOrNull() ?: 0 }.toList()
-              val fl, tot = sn.getOrNull(0) ?: 0, (sn.getOrNull(1) ?: 48).coerceAtLeast(1)
+              val fl = sn.getOrNull(0) ?: 0
+              val tot = (sn.getOrNull(1) ?: 48).coerceAtLeast(1)
               val lft = (tot - fl).coerceAtLeast(0); val full = lft == 0
               val pk = Regex("""kill\\D*(\\d+)""", RegexOption.IGNORE_CASE).find(t.title)?.groupValues?.getOrNull(1) ?: "8"
               Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White)) {
@@ -255,7 +256,7 @@ jobs:
                                               seats.forEach { pos ->
                                                   val key = "$tm-$pos"; val isTaken = taken[key] == true; val isSel = selected.containsKey(key)
                                                   Row(Modifier.clickable(enabled = !isTaken) { if (isSel) selected.remove(key) else selected[key] = "Player ${selected.size + 1}" }.padding(2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                      Box(Modifier.size(18.dp).clip(RoundedCornerShape(3.dp)).background(if (isTaken) Color(0xFF4B5563) else if (isSel) ksgRed else ksgDark).border(1.5.dp, if (isTaken) Color(0xFF4B5563) else if (isSel) Color(0xFFFFD54F) else Color(0xFF9CA3AF), RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) { if (isTaken || isSel) Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(13.dp)) }
+                                                                                                            Box(Modifier.size(18.dp).clip(RoundedCornerShape(3.dp)).background(if (isTaken) Color(0xFF4B5563) else if (isSel) ksgRed else ksgDark).border(1.5.dp, if (isTaken) Color(0xFF4B5563) else if (isSel) Color(0xFFFFD54F) else Color(0xFF9CA3AF), RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) { if (isTaken || isSel) Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(13.dp)) }
                                                       Text(pos, color = Color(0xFFF3F4F6), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                                   }
                                               }
@@ -429,7 +430,7 @@ jobs:
           lc = bc = st = ts = chq = False
           while i < n:
               c, nx = m[i], (m[i + 1] if i + 1 < n else '')
-              if lc: out.append(c); lc = (c != '\n')
+                  if lc: out.append(c); lc = (c != '\n')
               elif bc:
                   out.append(c)
                   if c == '*' and nx == '/': out.append(nx); i += 1; bc = False
@@ -476,3 +477,4 @@ jobs:
         with:
           name: ksg-battle-debug-apk
           path: project/app/build/outputs/apk/debug/app-debug.apk
+          
