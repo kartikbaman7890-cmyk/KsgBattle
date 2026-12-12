@@ -52,8 +52,13 @@ jobs:
               t = re.sub(r'\bminSdkVersion\s*\(\s*\d+\s*\)', 'minSdkVersion(24)', t)
               if "google-services" not in t:
                   t = t.replace("plugins {", 'plugins {\n    id("com.google.gms.google-services")')
+              extra_deps = []
               if "firebase-bom" not in t:
-                  t = t.replace("dependencies {", 'dependencies {\n    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))')
+                  extra_deps.append('    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))')
+              if "firebase-firestore" not in t:
+                  extra_deps.append('    implementation("com.google.firebase:firebase-firestore-ktx")')
+              if extra_deps:
+                  t = t.replace("dependencies {", "dependencies {\n" + "\n".join(extra_deps))
               ag.write_text(t)
 
           img = None
@@ -101,3 +106,4 @@ jobs:
         with:
           name: ksg-battle-debug-apk
           path: project/app/build/outputs/apk/debug/app-debug.apk
+          
