@@ -73,104 +73,286 @@ jobs:
                   ws.write_text("\n".join(lines) + "\n")
 
           ma = pathlib.Path("project/app/src/main/java/com/ksgbattle/app/MainActivity.kt")
-          if ma.exists():
-              mtxt = ma.read_text()
-              mtxt = re.sub(r'^\s*import\s+android\.R\s*$', '', mtxt, flags=re.MULTILINE)
-              if "import com.ksgbattle.app.R" not in mtxt:
-                  mtxt = re.sub(r'(package\s+com\.ksgbattle\.app\s*\n)', r'\1import com.ksgbattle.app.R\n', mtxt, count=1)
-              mtxt = re.sub(
-                  r'@Composable\s+private fun PlayScreen\([\s\S]*?(?=private data class ModeVisual\()',
-                  '',
-                  mtxt,
-                  count=1
-              )
-              # Remove outer Solo & Duo full-width banners above the 3x grid
-              mtxt = re.sub(
-                  r'// Solo & Duo Full-width Clash Banners[\s\S]*?(?=// 3x Tournament Grid)',
-                  '',
-                  mtxt,
-                  count=1
-              )
-              # Prioritize Solo and Duo posters on tournament cards (including inside FULL MAP)
-              mtxt = re.sub(
-                  r'(val cardArtRes = remember\(t\.mode, t\.title\) \{\s*val text = "\$\{t\.mode\} \$\{t\.title\}"\.lowercase\(\)\s*when \{\s*)',
-                  r'\1"solo" in text -> R.drawable.banner_solo\n            "duo" in text -> R.drawable.banner_duo\n            ',
-                  mtxt,
-                  count=1
-              )
-              # Drop stray unmatched '}' at top level (depth == 0)
-              out = []
-              depth = 0
-              i = 0
-              n = len(mtxt)
-              in_line_comment = False
-              in_block_comment = False
-              in_str = False
-              in_triple_str = False
-              in_char = False
-              while i < n:
-                  ch = mtxt[i]
-                  nxt = mtxt[i + 1] if i + 1 < n else ''
-                  if in_line_comment:
+          assert ma.exists(), "MainActivity.kt not found"
+          mtxt = ma.read_text()
+          mtxt = re.sub(r'^\s*import\s+android\.R\s*$', '', mtxt, flags=re.MULTILINE)
+          if "import com.ksgbattle.app.R" not in mtxt:
+              mtxt = re.sub(r'(package\s+com\.ksgbattle\.app\s*\n)', r'\1import com.ksgbattle.app.R\n', mtxt, count=1)
+          mtxt = re.sub(
+              r'@Composable\s+private fun PlayScreen\([\s\S]*?(?=private data class ModeVisual\()',
+              '',
+              mtxt,
+              count=1
+          )
+
+          # Replace outer Solo/Duo banners with Upcoming / Ongoing / Completed white cards
+          status_cards_ui = '''Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(10.dp)
+          ) {
+              listOf(
+                  Triple("Upcoming", "UPCOMING", Color(0xFF00D2B8)),
+                  Triple("Ongoing", "ONGOING", Color(0xFF00BFA5)),
+                  Triple("Completed", "RESULTS", Color(0xFF00C853))
+              ).forEach { (label, tabKey, badgeColor) ->
+                  Column(
+                      modifier = Modifier
+                          .weight(1f)
+                          .clip(RoundedCornerShape(10.dp))
+                          .background(Color.White)
+                          .clickable {
+                              selectedTab = tabKey
+                              openedCategory = "ALL"
+                          }
+                          .padding(vertical = 14.dp, horizontal = 6.dp),
+                      horizontalAlignment = Alignment.CenterHorizontally,
+                      verticalArrangement = Arrangement.spacedBy(8.dp)
+                  ) {
+                      Box(
+                          modifier = Modifier
+                              .size(40.dp)
+                              .clip(RoundedCornerShape(10.dp))
+                              .background(badgeColor),
+                          contentAlignment = Alignment.Center
+                      ) {
+                          val iconVec = when (tabKey) {
+                              "UPCOMING" -> Icons.Default.DateRange
+                              "ONGOING" -> Icons.Default.Refresh
+                              else -> Icons.Default.Check
+                          }
+                          Icon(
+                              imageVector = iconVec,
+                              contentDescription = label,
+                              tint = Color.White,
+                              modifier = Modifier.size(22.dp)
+                          )
+                      }
+                      Text(
+                          text = label,
+                          color = Color(0xFF1A1A1A),
+                          fontSize = 13.sp,
+                          fontWeight = FontWeight.Bold,
+                          maxLines = 1
+                      )
+                  }
+              }
+          }
+          '''
+
+          banner_pat = re.compile(
+              r'(?://[^\n]*Solo[^\n]*\n\s*)?listOf\(\s*Triple\("SOLO BATTLE"[\s\S]*?(?=(?://[^\n]*3x[^\n]*\n\s*)?Column\(verticalArrangement\s*=\s*Arrangement\.spacedBy\(10\.dp\)\)\s*\{\s*gridCategories\.chunked)',
+              re.MULTILINE
+          )
+          mtxt, n_replaced = banner_pat.subn(status_cards_ui + "\n          ", mtxt, count=1)
+          assert n_replaced == 1, f"Outer Solo/Duo banner block not matched (count={n_replaced})"
+          assert '"SOLO BATTLE"' not in mtxt, "SOLO BATTLE banner still present"
+
+          # Support openedCategory == "ALL" when opened from Upcoming / Ongoing / Completed cards
+          mtxt = mtxt.replace(
+              'it.game.equals(activeCat, ignoreCase = true) ||',
+              'activeCat == "ALL" || it.game.equals(activeCat, ignoreCase = true) ||'
+          )
+
+          # Replace ClashStyleTournamentCard with full-width Solo/Duo top poster + white card body
+          new_card = '''@Composable
+          private fun ClashStyleTournamentCard(
+              t: Tournament,
+              tab: String,
+              joined: Boolean,
+              onJoin: () -> Unit
+          ) {
+              val cardArtRes = remember(t.mode, t.title) {
+                  val text = "${t.mode} ${t.title}".lowercase()
+                  when {
+                      "solo" in text -> R.drawable.banner_solo
+                      "duo" in text -> R.drawable.banner_duo
+                      "1v1" in text && "head" in text -> R.drawable.img_cs_1v1_head
+                      "2v2" in text && "head" in text -> R.drawable.img_cs_2v2_head
+                      "1v1" in text && ("lone" in text || "lw" in text) -> R.drawable.img_lw_1v1
+                      "2v2" in text && ("lone" in text || "lw" in text) -> R.drawable.img_lw_2v2
+                      "lone" in text || "lw" in text -> R.drawable.img_lw_head
+                      "2v2" in text -> R.drawable.img_cs_2v2
+                      "1v1" in text -> R.drawable.img_cs_1v1
+                      "4v4" in text -> R.drawable.img_cs_4v4
+                      "squad" in text -> R.drawable.img_ff_squad
+                      "sunday" in text -> R.drawable.img_sunday_special
+                      "br" in text || "survival" in text -> R.drawable.img_br_survival
+                      else -> R.drawable.img_full_map
+                  }
+              }
+              Column(
+                  modifier = Modifier
+                      .fillMaxWidth()
+                      .clip(RoundedCornerShape(12.dp))
+                      .background(Color.White)
+              ) {
+                  Image(
+                      painter = painterResource(id = cardArtRes),
+                      contentDescription = t.title,
+                      modifier = Modifier
+                          .fillMaxWidth()
+                          .height(185.dp),
+                      contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                  )
+                  Column(
+                      modifier = Modifier
+                          .fillMaxWidth()
+                          .padding(14.dp),
+                      verticalArrangement = Arrangement.spacedBy(10.dp)
+                  ) {
+                      Row(
+                          modifier = Modifier.fillMaxWidth(),
+                          verticalAlignment = Alignment.CenterVertically,
+                          horizontalArrangement = Arrangement.spacedBy(10.dp)
+                      ) {
+                          BrandLogo(size = 42, circular = true)
+                          Column(modifier = Modifier.weight(1f)) {
+                              Text(
+                                  text = t.title,
+                                  color = Color(0xFF1A1A1A),
+                                  fontSize = 15.sp,
+                                  fontWeight = FontWeight.ExtraBold,
+                                  maxLines = 1
+                              )
+                              Text(
+                                  text = t.time,
+                                  color = Color(0xFF6B7280),
+                                  fontSize = 12.sp
+                              )
+                          }
+                      }
+                      Row(
+                          modifier = Modifier.fillMaxWidth(),
+                          horizontalArrangement = Arrangement.SpaceBetween
+                      ) {
+                          Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                              Text("PRIZE POOL", color = Color(0xFF6B7280), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                              Text(t.prize, color = Color(0xFF1A1A1A), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                          }
+                          Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                              Text("ENTRY FEE", color = Color(0xFF6B7280), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                              Text(t.entryFee, color = Color(0xFF1A1A1A), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                          }
+                          Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                              Text("MODE", color = Color(0xFF6B7280), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                              Text(t.mode, color = Color(0xFF1A1A1A), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                          }
+                      }
+                      Row(
+                          modifier = Modifier.fillMaxWidth(),
+                          verticalAlignment = Alignment.CenterVertically,
+                          horizontalArrangement = Arrangement.SpaceBetween
+                      ) {
+                          Text(
+                              text = t.slots,
+                              color = Color(0xFF374151),
+                              fontSize = 12.sp,
+                              fontWeight = FontWeight.Bold
+                          )
+                          Button(
+                              onClick = onJoin,
+                              enabled = !joined && tab != "RESULTS",
+                              shape = RoundedCornerShape(6.dp),
+                              colors = ButtonDefaults.buttonColors(
+                                  containerColor = if (joined) Color(0xFF6B7280) else Pink,
+                                  disabledContainerColor = Color(0xFF6B7280)
+                              )
+                          ) {
+                              Text(
+                                  text = when {
+                                      joined -> "JOINED"
+                                      tab == "RESULTS" -> "MATCH ENDED"
+                                      else -> "JOIN MATCH"
+                                  },
+                                  color = Color.White,
+                                  fontWeight = FontWeight.ExtraBold,
+                                  fontSize = 12.sp
+                              )
+                          }
+                      }
+                  }
+              }
+          }
+          '''
+          card_pat = re.compile(
+              r'@Composable\s+private fun ClashStyleTournamentCard\([\s\S]*?(?=@Composable\s+private fun TournamentItemCard\()'
+          )
+          mtxt, n_card = card_pat.subn(new_card + "\n", mtxt, count=1)
+          assert n_card == 1, f"ClashStyleTournamentCard not matched (count={n_card})"
+
+          # Drop stray unmatched '}' at top level (depth == 0)
+          out = []
+          depth = 0
+          i = 0
+          n = len(mtxt)
+          in_line_comment = False
+          in_block_comment = False
+          in_str = False
+          in_triple_str = False
+          in_char = False
+          while i < n:
+              ch = mtxt[i]
+              nxt = mtxt[i + 1] if i + 1 < n else ''
+              if in_line_comment:
+                  out.append(ch)
+                  if ch == '\n':
+                      in_line_comment = False
+              elif in_block_comment:
+                  out.append(ch)
+                  if ch == '*' and nxt == '/':
+                      out.append(nxt)
+                      i += 1
+                      in_block_comment = False
+              elif in_triple_str:
+                  out.append(ch)
+                  if mtxt[i:i + 3] == '"""':
+                      out.append('""')
+                      i += 2
+                      in_triple_str = False
+              elif in_str:
+                  out.append(ch)
+                  if ch == '\\' and i + 1 < n:
+                      out.append(nxt)
+                      i += 1
+                  elif ch == '"':
+                      in_str = False
+              elif in_char:
+                  out.append(ch)
+                  if ch == '\\' and i + 1 < n:
+                      out.append(nxt)
+                      i += 1
+                  elif ch == "'":
+                      in_char = False
+              else:
+                  if ch == '/' and nxt == '/':
+                      out.append('//')
+                      i += 1
+                      in_line_comment = True
+                  elif ch == '/' and nxt == '*':
+                      out.append('/*')
+                      i += 1
+                      in_block_comment = True
+                  elif mtxt[i:i + 3] == '"""':
+                      out.append('"""')
+                      i += 2
+                      in_triple_str = True
+                  elif ch == '"':
                       out.append(ch)
-                      if ch == '\n':
-                          in_line_comment = False
-                  elif in_block_comment:
+                      in_str = True
+                  elif ch == "'":
                       out.append(ch)
-                      if ch == '*' and nxt == '/':
-                          out.append(nxt)
-                          i += 1
-                          in_block_comment = False
-                  elif in_triple_str:
+                      in_char = True
+                  elif ch == '{':
+                      depth += 1
                       out.append(ch)
-                      if mtxt[i:i + 3] == '"""':
-                          out.append('""')
-                          i += 2
-                          in_triple_str = False
-                  elif in_str:
-                      out.append(ch)
-                      if ch == '\\' and i + 1 < n:
-                          out.append(nxt)
-                          i += 1
-                      elif ch == '"':
-                          in_str = False
-                  elif in_char:
-                      out.append(ch)
-                      if ch == '\\' and i + 1 < n:
-                          out.append(nxt)
-                          i += 1
-                      elif ch == "'":
-                          in_char = False
+                  elif ch == '}':
+                      if depth > 0:
+                          depth -= 1
+                          out.append(ch)
                   else:
-                      if ch == '/' and nxt == '/':
-                          out.append('//')
-                          i += 1
-                          in_line_comment = True
-                      elif ch == '/' and nxt == '*':
-                          out.append('/*')
-                          i += 1
-                          in_block_comment = True
-                      elif mtxt[i:i + 3] == '"""':
-                          out.append('"""')
-                          i += 2
-                          in_triple_str = True
-                      elif ch == '"':
-                          out.append(ch)
-                          in_str = True
-                      elif ch == "'":
-                          out.append(ch)
-                          in_char = True
-                      elif ch == '{':
-                          depth += 1
-                          out.append(ch)
-                      elif ch == '}':
-                          if depth > 0:
-                              depth -= 1
-                              out.append(ch)
-                      else:
-                          out.append(ch)
-                  i += 1
-              ma.write_text(''.join(out))
+                      out.append(ch)
+              i += 1
+          ma.write_text(''.join(out))
 
           img = None
           for p in sorted(pathlib.Path(".").rglob("*")):
