@@ -430,7 +430,9 @@ jobs:
           lc = bc = st = ts = chq = False
           while i < n:
               c, nx = m[i], (m[i + 1] if i + 1 < n else '')
-                  if lc: out.append(c); lc = (c != '\n')
+                  if lc:
+                  out.append(c); lc = (c != '\n')
+                  
               elif bc:
                   out.append(c)
                   if c == '*' and nx == '/': out.append(nx); i += 1; bc = False
@@ -478,3 +480,4 @@ jobs:
           name: ksg-battle-debug-apk
           path: project/app/build/outputs/apk/debug/app-debug.apk
           
+               
