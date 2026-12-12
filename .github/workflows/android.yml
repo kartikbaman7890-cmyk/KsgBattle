@@ -74,8 +74,11 @@ jobs:
 
           ma = pathlib.Path("project/app/src/main/java/com/ksgbattle/app/MainActivity.kt")
           if ma.exists():
-              mlines = ma.read_text().splitlines()
-              # Fix missing closing brace before PlayScreen section (around line 785-795)
+              mtxt = ma.read_text()
+              mtxt = re.sub(r'^\s*import\s+android\.R\s*$', '', mtxt, flags=re.MULTILINE)
+              if "import com.ksgbattle.app.R" not in mtxt:
+                  mtxt = re.sub(r'(package\s+com\.ksgbattle\.app\s*\n)', r'\1import com.ksgbattle.app.R\n', mtxt, count=1)
+              mlines = mtxt.splitlines()
               fixed = []
               depth = 0
               inserted_close = False
