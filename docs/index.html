@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KSG Battle | Free Fire Tournament App & Daily Rewards</title>
+  <meta name="description" content="Download KSG Battle Android app. Join daily Free Fire Solo, Duo, Squad & Clash Squad tournaments, refer friends, get instant UPI withdrawals, and 24/7 live support." />
+  <meta name="keywords" content="KSG Battle, KSG Battle tournament app, Free Fire tournament app, KSG Battle APK download, esports tournament app India" />
+  <meta property="og:title" content="KSG Battle | Play Hard Win Big" />
+  <meta property="og:description" content="Join daily Free Fire tournaments, earn rewards, and withdraw via UPI on KSG Battle." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/kartikbaman7890-cmyk/KsgBattle/main/project/app/src/main/res/drawable/ksg_logo.png" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "KSG Battle",
+    "operatingSystem": "ANDROID",
+    "applicationCategory": "GameApplication",
+    "description": "Competitive mobile esports tournament app for daily Free Fire matches, Refer & Earn rewards, and 24/7 player support.",
+    "downloadUrl": "https://github.com/kartikbaman7890-cmyk/KsgBattle/releases/latest/download/app-debug.apk",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "INR"
+    }
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #080407;
+      --bg-card: #14080d;
+      --border: rgba(220, 20, 60, 0.35);
+      --accent: #dc143c;
+      --accent-2: #ff4d6d;
+      --gold: #ffd54f;
+      --text: #f9fafb;
+      --muted: #9ca3af;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(rgba(220, 20, 60, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(220, 20, 60, 0.06) 1px, transparent 1px);
+      background-size: 36px 36px;
+      color: var(--text);
+      line-height: 1.55;
+      padding-bottom: 48px;
+    }
+    .container { max-width: 520px; margin: 0 auto; padding: 14px 16px; }
+    .nav {
+      position: sticky; top: 10px; z-index: 20;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px; border-radius: 16px;
+      background: rgba(18, 7, 12, 0.9); backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+    }
+    .nav-brand { display: flex; align-items: center; gap: 10px; font-weight: 900; letter-spacing: 0.6px; }
+    .nav-brand img { width: 36px; height: 36px; border-radius: 10px; border: 1.5px solid var(--gold); object-fit: cover; }
+    .menu-btn {
+      width: 40px; height: 40px; border-radius: 10px;
+      border: 1px solid var(--border); background: #1c0b12; color: #fff;
+      font-size: 20px; cursor: pointer;
+    }
+    .drawer {
+      display: none; flex-direction: column; gap: 8px;
+      margin-top: 8px; padding: 12px; border-radius: 14px;
+      background: #14080d; border: 1px solid var(--border);
+    }
+    .drawer.open { display: flex; }
+    .drawer a { color: #fff; text-decoration: none; font-weight: 700; padding: 8px 10px; border-radius: 8px; background: #1f0c14; }
+    .hero { text-align: center; padding: 34px 4px 20px; }
+    .pill {
+      display: inline-block; padding: 6px 14px; border-radius: 999px;
+      font-size: 11px; font-weight: 800; letter-spacing: 1px;
+      color: var(--gold); background: rgba(220, 20, 60, 0.16);
+      border: 1px solid var(--border); margin-bottom: 18px;
+    }
+    h1 { font-size: 44px; line-height: 1.02; font-weight: 900; letter-spacing: 1px; }
+    h1 span { color: var(--gold); display: block; }
+    .tagline { font-size: 12px; letter-spacing: 2.4px; color: #d1d5db; margin: 12px 0 16px; font-weight: 700; }
+    .hero p { color: var(--muted); font-size: 15px; margin-bottom: 24px; }
+    .btn {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      width: 100%; padding: 15px 18px; border-radius: 12px;
+      font-weight: 900; font-size: 15px; letter-spacing: 0.7px;
+      text-decoration: none; border: none; cursor: pointer;
+    }
+    .btn-primary {
+      background: linear-gradient(90deg, #b91c1c, #dc143c, #ff4d6d);
+      color: #fff; box-shadow: 0 8px 24px rgba(220, 20, 60, 0.35);
+      margin-bottom: 12px;
+    }
+    .btn-disabled {
+      position: relative; background: #1a0c12; color: #9ca3af;
+      border: 1px solid var(--border);
+    }
+    .soon {
+      position: absolute; top: -9px; right: 12px;
+      background: #f59e0b; color: #111827; font-size: 10px;
+      font-weight: 900; padding: 2px 8px; border-radius: 999px;
+    }
+    .stats-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 28px 0 14px; text-align: center; }
+    .stat-num { font-size: 30px; font-weight: 900; }
+    .stat-num span { color: var(--gold); }
+    .stat-lbl { font-size: 11px; letter-spacing: 1.6px; color: var(--muted); font-weight: 700; }
+    .section { margin-top: 42px; }
+    .section-head { text-align: center; margin-bottom: 20px; }
+    .section-head h2 { font-size: 28px; font-weight: 900; line-height: 1.15; margin-bottom: 8px; }
+    .section-head p { color: var(--muted); font-size: 14px; }
+    .divider { width: 56px; height: 4px; border-radius: 99px; background: var(--accent); margin: 14px auto 0; }
+    .card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 18px; padding: 20px; margin-bottom: 14px;
+    }
+    .icon-box {
+      width: 46px; height: 46px; border-radius: 12px;
+      background: linear-gradient(135deg, #b91c1c, #dc143c);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; margin-bottom: 14px;
+    }
+    .card h3 { font-size: 18px; font-weight: 800; margin-bottom: 6px; }
+    .card p { color: var(--muted); font-size: 14px; }
+    .phone-frame {
+      width: 248px; margin: 18px auto; border-radius: 30px;
+      border: 4px solid #2b131c; background: #10060a; padding: 14px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+    .phone-screen {
+      border-radius: 20px; background: #190910; border: 1px solid var(--border);
+      padding: 16px 12px; min-height: 310px;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .slider-controls { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 12px; }
+    .circle-btn {
+      width: 40px; height: 40px; border-radius: 50%;
+      border: 1px solid var(--border); background: #1c0b12; color: #fff;
+      font-size: 18px; font-weight: 900; cursor: pointer;
+    }
+    .dots { display: flex; gap: 8px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: #4b5563; }
+    .dot.active { background: var(--accent); width: 22px; border-radius: 99px; }
+    .grid-2x2 {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 18px; padding: 18px; text-align: center;
+    }
+    .cta-box {
+      text-align: center; background: linear-gradient(180deg, #1b0910, #100509);
+      border: 1px solid var(--gold); border-radius: 20px; padding: 26px 18px;
+    }
+    .wa-float {
+      position: fixed; right: 16px; bottom: 18px; z-index: 30;
+      width: 56px; height: 56px; border-radius: 50%;
+      background: #16a34a; color: #fff; text-decoration: none;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 26px; box-shadow: 0 8px 20px rgba(22, 163, 74, 0.45);
+    }
+    footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 32px; }
+    footer a { color: var(--gold); text-decoration: none; margin: 0 6px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="nav">
+      <div class="nav-brand">
+        <img src="https://raw.githubusercontent.com/kartikbaman7890-cmyk/KsgBattle/main/project/app/src/main/res/drawable/ksg_logo.png" alt="KSG Battle Logo" />
+        <span>KSG BATTLE</span>
+      </div>
+      <button class="menu-btn" onclick="document.getElementById('menu').classList.toggle('open')" aria-label="Menu">☰</button>
+    </nav>
+    <div id="menu" class="drawer">
+      <a href="#why">Why KSG Battle</a>
+      <a href="#features">App Features</a>
+      <a href="#refer">Refer &amp; Earn</a>
+      <a href="#screens">App Screens</a>
+      <a href="https://github.com/kartikbaman7890-cmyk/KsgBattle/releases/latest/download/app-debug.apk">Download APK</a>
+    </div>
+
+    <header class="hero">
+      <div class="pill">● LIVE TOURNAMENTS RUNNING NOW</div>
+      <h1>KSG<span>BATTLE</span></h1>
+      <div class="tagline">PLAY HARD WIN BIG</div>
+      <p>Your competitive Free Fire tournament app. Join daily Solo, Duo, Squad &amp; Clash Squad matches, earn rewards, and withdraw via UPI.</p>
+      <a class="btn btn-primary" href="https://github.com/kartikbaman7890-cmyk/KsgBattle/releases/latest/download/app-debug.apk">
+        ⬇ DOWNLOAD APP
+      </a>
+      <div class="btn btn-disabled">
+        <span class="soon">SOON</span>
+        IOS APP
+      </div>
+
+      <div class="stats-row">
+        <div>
+          <div class="stat-num">Daily<span>+</span></div>
+          <div class="stat-lbl">MATCHES</div>
+        </div>
+        <div>
+          <div class="stat-num">24<span>/7</span></div>
+          <div class="stat-lbl">LIVE SUPPORT</div>
+        </div>
+      </div>
+    </header>
+
+    <section id="why" class="section">
+      <div class="section-head">
+        <div class="pill">WHY KSG BATTLE</div>
+        <h2>BUILT FOR CHAMPIONS</h2>
+        <p>Everything you need for a fast, fair, and rewarding esports experience.</p>
+        <div class="divider"></div>
+      </div>
+
+      <div class="card">
+        <div class="icon-box">🛡️</div>
+        <h3>Fair Play Focus</h3>
+        <p>Strict room rules and verified player slots keep Solo, Duo, Squad, and CS lobbies competitive.</p>
+      </div>
+      <div class="card">
+        <div class="icon-box">⚡</div>
+        <h3>Fast Slot Booking</h3>
+        <p>Pick your exact Team and seat position (A, B, C, D) in two simple steps with live slot tracking.</p>
+      </div>
+      <div class="card">
+        <div class="icon-box">🎁</div>
+        <h3>Per-Kill &amp; Match Rewards</h3>
+        <p>Earn coins from match prize pools, per-kill bonuses, and referral rewards.</p>
+      </div>
+      <div class="card">
+        <div class="icon-box">👛</div>
+        <h3>UPI Wallet Support</h3>
+        <p>Track Deposited, Winning, and Bonus balances cleanly inside your KSG Battle wallet.</p>
+      </div>
+      <div class="card">
+        <div class="icon-box">🔒</div>
+        <h3>Account Protection</h3>
+        <p>Firebase login and registration tracking keep your match entries and wallet records organised.</p>
+      </div>
+      <div class="card">
+        <div class="icon-box">🎧</div>
+        <h3>24/7 Support Center</h3>
+        <p>Reach the team via WhatsApp, Telegram, or Email support whenever you need help.</p>
+      </div>
+    </section>
+
+    <section id="features" class="section">
+      <div class="section-head">
+        <div class="pill">FEATURES</div>
+        <h2>EVERYTHING IN ONE APP</h2>
+        <p>From matchmaking to payouts — one app for every squad.</p>
+        <div class="divider"></div>
+      </div>
+
+      <div class="card">
+        <div class="icon-box">🎮</div>
+        <h3>Top Modes</h3>
+        <p>Full Map, Clash Squad 1v1 / 2v2 / 4v4, and Lone Wolf rooms for Free Fire players.</p>
+      </div>
+      <div class="card">
+        <div class="icon-box">👥</div>
+        <h3>Quick Login</h3>
+        <p>Fast account access so you can jump straight into Upcoming, Ongoing, and Completed matches.</p>
+      </div>
+      <div id="refer" class="card">
+        <div class="icon-box">🪙</div>
+        <h3>Refer &amp; Earn</h3>
+        <p>Invite friends from the Earn tab and join the official WhatsApp Channel for daily room updates.</p>
+      </div>
+      <div class="card">
+        <div class="icon-box">🏆</div>
+        <h3>Live Match Status</h3>
+        <p>Check remaining spots, entry fee, per-kill rate, and room results directly on each match card.</p>
+      </div>
+      <div class="card">
+        <div class="icon-box">🔔</div>
+        <h3>Instant Room Updates</h3>
+        <p>Stay notified about upcoming custom rooms, match timings, and announcements.</p>
+      </div>
+    </section>
+
+    <section id="screens" class="section">
+      <div class="section-head">
+        <div class="pill">APP SCREENS</div>
+        <h2>CLEAN. FAST. POWERFUL.</h2>
+        <p>Preview what is inside the KSG Battle Android app.</p>
+        <div class="divider"></div>
+      </div>
+
+      <div class="phone-frame">
+        <div class="phone-screen" id="slideBox"></div>
+      </div>
+      <div class="slider-controls">
+        <button class="circle-btn" onclick="moveSlide(-1)" aria-label="Previous">‹</button>
+        <div class="dots" id="dots"></div>
+        <button class="circle-btn" onclick="moveSlide(1)" aria-label="Next">›</button>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="grid-2x2">
+        <div>
+          <div class="stat-num">Solo/<span>Duo</span></div>
+          <div class="stat-lbl">SQUAD MODES</div>
+        </div>
+        <div>
+          <div class="stat-num">2<span>-Step</span></div>
+          <div class="stat-lbl">SEAT BOOKING</div>
+        </div>
+        <div>
+          <div class="stat-num">UPI<span>+</span></div>
+          <div class="stat-lbl">WALLET SYSTEM</div>
+        </div>
+        <div>
+          <div class="stat-num">6<span>+</span></div>
+          <div class="stat-lbl">SUPPORT CHANNELS</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="cta-box">
+        <div class="pill">GET THE APP</div>
+        <h2 style="font-size:26px;font-weight:900;margin-bottom:10px;">Start Competing Today</h2>
+        <p style="color:var(--muted);font-size:14px;margin-bottom:18px;">Download the latest KSG Battle APK directly in Chrome.</p>
+        <a class="btn btn-primary" href="https://github.com/kartikbaman7890-cmyk/KsgBattle/releases/latest/download/app-debug.apk">
+          ⬇ DOWNLOAD KSG BATTLE APK
+        </a>
+      </div>
+    </section>
+
+    <footer>
+      <p>
+        <a href="https://whatsapp.com/channel/0029Vb9hANwKmCPXodihOn0M">WhatsApp Channel</a> •
+        <a href="https://t.me/ksgbattle_support">Telegram</a> •
+        <a href="mailto:veerff56789@gmail.com">Email</a>
+      </p>
+      <p style="margin-top:8px;">© 2026 KSG Battle</p>
+    </footer>
+  </div>
+
+  <a class="wa-float" href="https://wa.me/918053827563" aria-label="WhatsApp Support">💬</a>
+
+  <script>
+    const slides = [
+      { tag: "HOME", title: "KSG Battle Splash & Modes", body: "Upcoming, Ongoing, and Completed match tabs with Full Map, CS, and Lone Wolf rooms." },
+      { tag: "STEP 1", title: "Select Match Position", body: "4-column Team grid (Team 1, Team 2...) with live taken/available seat checkboxes (A, B, C, D)." },
+      { tag: "STEP 2", title: "Joining Match & Wallet", body: "View Deposited, Winning, and Bonus coins, edit in-game names, and confirm entry fee." },
+      { tag: "EARN", title: "WhatsApp Banners & Invite", body: "Daily match update banners and Invite Friends referral section." },
+      { tag: "SUPPORT", title: "24/7 Support Center", body: "Dedicated 6-option support screen with WhatsApp, Telegram LIVE, and Email help." }
+    ];
+    let idx = 0;
+    function renderSlide() {
+      const s = slides[idx];
+      document.getElementById("slideBox").innerHTML =
+        `<div><span class="pill" style="margin-bottom:10px">${s.tag}</span><h3 style="font-size:20px;margin:8px 0">${s.title}</h3><p style="color:#d1d5db;font-size:13px">${s.body}</p></div>` +
+        `<a class="btn btn-primary" style="padding:10px;font-size:12px;margin:0" href="https://github.com/kartikbaman7890-cmyk/KsgBattle/releases/latest/download/app-debug.apk">DOWNLOAD APK</a>`;
+      document.getElementById("dots").innerHTML = slides.map((_, i) => `<span class="dot ${i === idx ? 'active' : ''}"></span>`).join("");
+    }
+    function moveSlide(step) {
+      idx = (idx + step + slides.length) % slides.length;
+      renderSlide();
+    }
+    renderSlide();
+  </script>
+</body>
+</html>
