@@ -84,6 +84,20 @@ jobs:
                   mtxt,
                   count=1
               )
+              # Remove outer Solo & Duo full-width banners above the 3x grid
+              mtxt = re.sub(
+                  r'// Solo & Duo Full-width Clash Banners[\s\S]*?(?=// 3x Tournament Grid)',
+                  '',
+                  mtxt,
+                  count=1
+              )
+              # Prioritize Solo and Duo posters on tournament cards (including inside FULL MAP)
+              mtxt = re.sub(
+                  r'(val cardArtRes = remember\(t\.mode, t\.title\) \{\s*val text = "\$\{t\.mode\} \$\{t\.title\}"\.lowercase\(\)\s*when \{\s*)',
+                  r'\1"solo" in text -> R.drawable.banner_solo\n            "duo" in text -> R.drawable.banner_duo\n            ',
+                  mtxt,
+                  count=1
+              )
               # Drop stray unmatched '}' at top level (depth == 0)
               out = []
               depth = 0
