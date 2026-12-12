@@ -78,26 +78,13 @@ jobs:
               mtxt = re.sub(r'^\s*import\s+android\.R\s*$', '', mtxt, flags=re.MULTILINE)
               if "import com.ksgbattle.app.R" not in mtxt:
                   mtxt = re.sub(r'(package\s+com\.ksgbattle\.app\s*\n)', r'\1import com.ksgbattle.app.R\n', mtxt, count=1)
-              mlines = mtxt.splitlines()
-              fixed = []
-              depth = 0
-              inserted_close = False
-              for idx, line in enumerate(mlines):
-                  if not inserted_close and idx >= 780 and depth > 0 and (
-                      line.startswith("private data class")
-                      or line.startswith("private class")
-                      or line.startswith("private enum class")
-                      or (line.startswith("@Composable") and idx + 1 < len(mlines) and "PlayScreen" in mlines[idx + 1])
-                  ):
-                      fixed.append("}" * depth)
-                      depth = 0
-                      inserted_close = True
-                  fixed.append(line)
-                  clean = re.sub(r'//.*|".*?"', '', line)
-                  depth += clean.count("{") - clean.count("}")
-                  if depth < 0:
-                      depth = 0
-              ma.write_text("\n".join(fixed) + "\n")
+              mtxt = re.sub(
+                  r'@Composable\s+private fun PlayScreen\([\s\S]*?(?=private data class ModeVisual\()',
+                  '',
+                  mtxt,
+                  count=1
+              )
+              ma.write_text(mtxt)
 
           img = None
           for p in sorted(pathlib.Path(".").rglob("*")):
