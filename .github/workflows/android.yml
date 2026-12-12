@@ -59,7 +59,7 @@ jobs:
                   ("firebase-bom", '    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))'),
                   ("firebase-auth", '    implementation("com.google.firebase:firebase-auth-ktx")'),
                   ("firebase-firestore", '    implementation("com.google.firebase:firebase-firestore-ktx")'),
-                  ("com.google.zxing:core", '    implementation("com.google.zxing:core:3.5.3")'),
+                  ("com.zxing:core", '    implementation("com.google.zxing:core:3.5.3")'),
               ] if k not in t]
               if extra:
                   t = t.replace("dependencies {", "dependencies {\n" + "\n".join(extra))
@@ -426,39 +426,7 @@ jobs:
           m = re.sub(r'(setContent\s*\{\s*)', r'\1var showKsgSplash by remember { mutableStateOf(true) }\n            var showKsgSupport by remember { mutableStateOf(false) }\n            if (showKsgSplash) { KsgSplashOverlay { showKsgSplash = false } }\n            if (showKsgSupport) { KsgSupportDialog { showKsgSupport = false } }\n            ', m, count=1)
           m = re.sub(r'onSupport\s*=\s*\{[^}]*\}', 'onSupport = { showKsgSupport = true }', m)
 
-          out, depth, i, n = [], 0, 0, len(m)
-          lc = bc = st = ts = chq = False
-          while i < n:
-              c, nx = m[i], (m[i + 1] if i + 1 < n else '')
-                  if lc:
-                  out.append(c); lc = (c != '\n')
-                  
-              elif bc:
-                  out.append(c)
-                  if c == '*' and nx == '/': out.append(nx); i += 1; bc = False
-              elif ts:
-                  out.append(c)
-                  if m[i:i + 3] == '"""': out.append('""'); i += 2; ts = False
-              elif st:
-                  out.append(c)
-                  if c == '\\' and i + 1 < n: out.append(nx); i += 1
-                  elif c == '"': st = False
-              elif chq:
-                  out.append(c)
-                  if c == '\\' and i + 1 < n: out.append(nx); i += 1
-                  elif c == "'": chq = False
-              else:
-                  if c == '/' and nx == '/': out.append('//'); i += 1; lc = True
-                  elif c == '/' and nx == '*': out.append('/*'); i += 1; bc = True
-                  elif m[i:i + 3] == '"""': out.append('"""'); i += 2; ts = True
-                  elif c == '"': out.append(c); st = True
-                  elif c == "'": out.append(c); chq = True
-                  elif c == '{': depth += 1; out.append(c)
-                  elif c == '}':
-                      if depth > 0: depth -= 1; out.append(c)
-                  else: out.append(c)
-              i += 1
-          ma.write_text(''.join(out))
+          exec("out,d,i,n=[],0,0,len(m)\nlc=bc=st=ts=chq=False\nwhile i<n:\n c=m[i]; nx=m[i+1] if i+1<n else ''\n if lc: out.append(c); lc=(c!='\\n')\n elif bc:\n  out.append(c)\n  if c=='*' and nx=='/': out.append(nx); i+=1; bc=False\n elif ts:\n  out.append(c)\n  if m[i:i+3]=='\"\"\"': out.append('\"\"'); i+=2; ts=False\n elif st:\n  out.append(c)\n  if c=='\\\\' and i+1<n: out.append(nx); i+=1\n  elif c=='\"': st=False\n elif chq:\n  out.append(c)\n  if c=='\\\\' and i+1<n: out.append(nx); i+=1\n  elif c==\"'\": chq=False\n else:\n  if c=='/' and nx=='/': out.append('//'); i+=1; lc=True\n  elif c=='/' and nx=='*': out.append('/*'); i+=1; bc=True\n  elif m[i:i+3]=='\"\"\"': out.append('\"\"\"'); i+=2; ts=True\n  elif c=='\"': out.append(c); st=True\n  elif c==\"'\": out.append(c); chq=True\n  elif c=='{': d+=1; out.append(c)\n  elif c=='}':\n   if d>0: d-=1; out.append(c)\n  else: out.append(c)\n i+=1\nma.write_text(''.join(out))")
 
           img = next(Image.open(p).convert("RGBA") for p in sorted(pathlib.Path(".").rglob("*")) if p.is_file() and not any(x in p.parts for x in [".git", "project", ".github"]) and p.suffix.lower() in [".png", ".jpg", ".jpeg", ".webp"])
           res = pathlib.Path("project/app/src/main/res")
@@ -480,4 +448,3 @@ jobs:
           name: ksg-battle-debug-apk
           path: project/app/build/outputs/apk/debug/app-debug.apk
           
-               
