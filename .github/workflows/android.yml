@@ -84,7 +84,79 @@ jobs:
                   mtxt,
                   count=1
               )
-              ma.write_text(mtxt)
+              # Drop stray unmatched '}' at top level (depth == 0)
+              out = []
+              depth = 0
+              i = 0
+              n = len(mtxt)
+              in_line_comment = False
+              in_block_comment = False
+              in_str = False
+              in_triple_str = False
+              in_char = False
+              while i < n:
+                  ch = mtxt[i]
+                  nxt = mtxt[i + 1] if i + 1 < n else ''
+                  if in_line_comment:
+                      out.append(ch)
+                      if ch == '\n':
+                          in_line_comment = False
+                  elif in_block_comment:
+                      out.append(ch)
+                      if ch == '*' and nxt == '/':
+                          out.append(nxt)
+                          i += 1
+                          in_block_comment = False
+                  elif in_triple_str:
+                      out.append(ch)
+                      if mtxt[i:i + 3] == '"""':
+                          out.append('""')
+                          i += 2
+                          in_triple_str = False
+                  elif in_str:
+                      out.append(ch)
+                      if ch == '\\' and i + 1 < n:
+                          out.append(nxt)
+                          i += 1
+                      elif ch == '"':
+                          in_str = False
+                  elif in_char:
+                      out.append(ch)
+                      if ch == '\\' and i + 1 < n:
+                          out.append(nxt)
+                          i += 1
+                      elif ch == "'":
+                          in_char = False
+                  else:
+                      if ch == '/' and nxt == '/':
+                          out.append('//')
+                          i += 1
+                          in_line_comment = True
+                      elif ch == '/' and nxt == '*':
+                          out.append('/*')
+                          i += 1
+                          in_block_comment = True
+                      elif mtxt[i:i + 3] == '"""':
+                          out.append('"""')
+                          i += 2
+                          in_triple_str = True
+                      elif ch == '"':
+                          out.append(ch)
+                          in_str = True
+                      elif ch == "'":
+                          out.append(ch)
+                          in_char = True
+                      elif ch == '{':
+                          depth += 1
+                          out.append(ch)
+                      elif ch == '}':
+                          if depth > 0:
+                              depth -= 1
+                              out.append(ch)
+                      else:
+                          out.append(ch)
+                  i += 1
+              ma.write_text(''.join(out))
 
           img = None
           for p in sorted(pathlib.Path(".").rglob("*")):
