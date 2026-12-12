@@ -168,6 +168,178 @@ jobs:
           m, ncd = cp.subn(lambda _: nc + "\n", m, count=1)
           assert ncd == 1
 
+          jd = '''@Composable
+          private fun JoinDialog(t: Tournament, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+              val ctx = LocalContext.current
+              val purple = Color(0xFF6D00FF)
+              val tl = "${t.mode} ${t.title}".lowercase()
+              val seats = when { "squad" in tl || "4v4" in tl -> listOf("A", "B", "C", "D"); "duo" in tl || "2v2" in tl -> listOf("A", "B"); else -> listOf("A") }
+              val totSlots = Regex("""\\d+""").findAll(t.slots).map { it.value.toIntOrNull() ?: 0 }.toList().getOrNull(1)?.takeIf { it > 0 } ?: 48
+              val teamCount = (totSlots / seats.size).coerceAtLeast(1)
+              val feePer = Regex("""\\d+""").find(t.entryFee)?.value?.toLongOrNull() ?: 0L
+              var step by remember { mutableStateOf(1) }
+              val selected = remember { mutableStateMapOf<String, String>() }
+              val taken = remember { mutableStateMapOf<String, Boolean>() }
+              var editingKey by remember { mutableStateOf<String?>(null) }
+              var editText by remember { mutableStateOf("") }
+              var coins by remember { mutableStateOf(0L) }
+              var dep by remember { mutableStateOf(0L) }
+              var win by remember { mutableStateOf(0L) }
+              var bon by remember { mutableStateOf(0L) }
+              DisposableEffect(t.id) {
+                  val db = FirebaseFirestore.getInstance()
+                  val uid = FirebaseAuth.getInstance().currentUser?.uid
+                  val uReg = uid?.let { u ->
+                      db.collection("users").document(u).addSnapshotListener { s, _ ->
+                          if (s != null) {
+                              coins = s.getLong("coins") ?: 0L
+                              dep = s.getLong("deposit") ?: 0L
+                              win = s.getLong("winning") ?: 0L
+                              bon = s.getLong("bonus") ?: 0L
+                          }
+                      }
+                  }
+                  val rReg = db.collection("registrations").whereEqualTo("tournamentId", t.id).addSnapshotListener { s, _ ->
+                      taken.clear()
+                      s?.documents?.forEach { d ->
+                          val ig = d.getString("inGameId") ?: ""
+                          Regex("""Team\\s*(\\d+)\\s*-\\s*([A-D])""").findAll(ig).forEach { mt ->
+                              taken["${mt.groupValues[1]}-${mt.groupValues[2]}"] = true
+                          }
+                      }
+                  }
+                  onDispose { uReg?.remove(); rReg.remove() }
+              }
+              androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+                  Column(Modifier.fillMaxSize().background(Color(0xFFF3F4F6))) {
+                      Row(Modifier.fillMaxWidth().background(purple).padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                          Box(Modifier.size(36.dp).clip(CircleShape).border(1.dp, Color.White.copy(alpha = 0.6f), CircleShape).clickable { if (step == 2) step = 1 else onDismiss() }, contentAlignment = Alignment.Center) {
+                              Icon(Icons.Default.ArrowBack, "Back", tint = Color.White, modifier = Modifier.size(18.dp))
+                          }
+                          Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                              Text(if (step == 1) "Select Match Position" else "Joining Match", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                          }
+                          Spacer(Modifier.size(36.dp))
+                      }
+                      if (step == 1) {
+                          Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                              (1..teamCount).toList().chunked(4).forEach { rowTeams ->
+                                  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                      rowTeams.forEach { tm ->
+                                          Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Color.White).border(1.dp, Color(0xFFE5E7EB), RoundedCornerShape(10.dp)).padding(vertical = 10.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                              Text("Team $tm", color = Color(0xFF374151), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                              seats.forEach { pos ->
+                                                  val key = "$tm-$pos"
+                                                  val isTaken = taken[key] == true
+                                                  val isSel = selected.containsKey(key)
+                                                  Row(Modifier.clickable(enabled = !isTaken) {
+                                                      if (isSel) selected.remove(key) else selected[key] = "Player ${selected.size + 1}"
+                                                  }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                      Box(Modifier.size(18.dp).clip(RoundedCornerShape(3.dp)).background(if (isTaken) Color(0xFF4B5563) else if (isSel) purple else Color.White).border(1.5.dp, if (isTaken) Color(0xFF4B5563) else if (isSel) purple else Color(0xFF6B7280), RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) {
+                                                          if (isTaken || isSel) Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                                      }
+                                                      Text(pos, color = Color(0xFF374151), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                  }
+                                              }
+                                          }
+                                      }
+                                      repeat(4 - rowTeams.size) { Spacer(Modifier.weight(1f)) }
+                                  }
+                              }
+                          }
+                          Box(Modifier.fillMaxWidth().background(Color.White).padding(12.dp)) {
+                              Button(onClick = {
+                                  if (selected.isEmpty()) Toast.makeText(ctx, "Select Your Position", Toast.LENGTH_SHORT).show() else step = 2
+                              }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(8.dp), colors = ButtonDefaults.buttonColors(containerColor = purple)) {
+                                  Text("NEXT", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                              }
+                          }
+                      } else {
+                          Column(Modifier.fillMaxWidth().background(purple).padding(start = 12.dp, end = 12.dp, bottom = 18.dp, top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                  Box(Modifier.size(46.dp).clip(CircleShape).background(Color(0xFFFFD54F)).border(2.dp, Color(0xFFF59E0B), CircleShape), contentAlignment = Alignment.Center) {
+                                                                            Text("C", color = Color(0xFF78350F), fontSize = 24.sp, fontWeight = FontWeight.Black)
+                                  }
+                                  Text("$coins", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
+                              }
+                              Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                  listOf("Deposited" to dep, "Winning" to win, "Bonus" to bon).forEach { (lb, v) ->
+                                      Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Color.White).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                              Box(Modifier.size(14.dp).clip(CircleShape).background(Color(0xFFFFD54F)), contentAlignment = Alignment.Center) { Text("C", color = Color(0xFF78350F), fontSize = 8.sp, fontWeight = FontWeight.Black) }
+                                              Text("$v", color = purple, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                                          }
+                                          Text(lb, color = Color(0xFF1F2937), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                      }
+                                  }
+                              }
+                          }
+                          Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                              Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(purple).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                  Text("Enter Player Details", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally))
+                                  Row(Modifier.fillMaxWidth()) {
+                                      Text("Team", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                      Text("Position", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                      Text("Player Details", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp, modifier = Modifier.weight(1.3f))
+                                  }
+                                  selected.entries.toList().forEach { (k, nm) ->
+                                      val parts = k.split("-")
+                                      Row(Modifier.fillMaxWidth().clickable { editingKey = k; editText = nm }, verticalAlignment = Alignment.CenterVertically) {
+                                          Text("Team ${parts[0]}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                          Text(parts[1], color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                          Row(Modifier.weight(1.3f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                              Text(nm, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
+                                              Icon(Icons.Default.Edit, "Edit", tint = Color.White, modifier = Modifier.size(16.dp))
+                                          }
+                                      }
+                                  }
+                              }
+                              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                  Text("Match Entry Fee Per Player:", color = Color(0xFF1F2937), fontSize = 13.sp)
+                                  Box(Modifier.size(14.dp).clip(CircleShape).background(Color(0xFFFFD54F)), contentAlignment = Alignment.Center) { Text("C", color = Color(0xFF78350F), fontSize = 8.sp, fontWeight = FontWeight.Black) }
+                                  Text("$feePer", color = Color(0xFF111827), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                              }
+                              val totalPay = feePer * selected.size
+                              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                  Text("Total Payable Amount", color = Color(0xFF111827), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                                  Box(Modifier.size(14.dp).clip(CircleShape).background(Color(0xFFFFD54F)), contentAlignment = Alignment.Center) { Text("C", color = Color(0xFF78350F), fontSize = 8.sp, fontWeight = FontWeight.Black) }
+                                  Text("$totalPay", color = Color(0xFF111827), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                              }
+                              Button(onClick = {
+                                  val summary = selected.entries.joinToString(", ") { (k, nm) ->
+                                      val p = k.split("-")
+                                      "Team ${p[0]} - ${p[1]}: ${nm.trim().ifEmpty { "Player" }}"
+                                  }
+                                  onConfirm(summary)
+                              }, modifier = Modifier.fillMaxWidth(0.82f).height(46.dp), shape = RoundedCornerShape(8.dp), colors = ButtonDefaults.buttonColors(containerColor = purple)) {
+                                  Text("JOIN NOW", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                              }
+                          }
+                      }
+                  }
+              }
+              editingKey?.let { ek ->
+                  val p = ek.split("-")
+                  AlertDialog(
+                      onDismissRequest = { editingKey = null },
+                      containerColor = CardBlue,
+                      title = { Text("Team ${p[0]} • Position ${p[1]}", color = Color.White, fontWeight = FontWeight.Bold) },
+                      text = {
+                          OutlinedTextField(value = editText, onValueChange = { editText = it }, label = { Text("In-Game Player Name", color = Muted) }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Pink, unfocusedBorderColor = DividerPurple, focusedTextColor = Color.White, unfocusedTextColor = Color.White))
+                      },
+                      confirmButton = {
+                          Button(onClick = { if (editText.isNotBlank()) selected[ek] = editText.trim(); editingKey = null }, colors = ButtonDefaults.buttonColors(containerColor = purple)) {
+                              Text("SAVE", color = Color.White, fontWeight = FontWeight.Bold)
+                          }
+                      },
+                      dismissButton = { TextButton(onClick = { editingKey = null }) { Text("Cancel", color = Muted) } }
+                  )
+              }
+          }'''
+          jp = re.compile(r'@Composable\s+private fun JoinDialog\([\s\S]*?(?=@Composable\s+private fun AdminPinDialog\()')
+          m, njd = jp.subn(lambda _: jd + "\n\n", m, count=1)
+          assert njd == 1
+
           out, depth, i, n = [], 0, 0, len(m)
           lc = bc = st = ts = chq = False
           while i < n:
