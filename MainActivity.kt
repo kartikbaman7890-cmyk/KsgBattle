@@ -626,7 +626,18 @@ private fun AccountScreen(
         AccountMenuCard(Icons.Default.Share, "Share App") { onShareClick() }
         AccountMenuCard(Icons.Default.Description, "Terms & Conditions") { onNavigate(SubScreen.Terms) }
         AccountMenuCard(Icons.Default.Language, "Change Language") { onLanguageClick() }
-        AccountMenuCard(Icons.Default.Code, "Admin Panel", badgeText = "ADMIN 7890", onClick = onAdminClick)
+                val currentUserEmail = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.email?.trim()?.lowercase()
+        val isOwnerAdmin = currentUserEmail == "veerff56789@gmail.com"
+
+        if (isOwnerAdmin) {
+            AccountMenuCard(
+                Icons.Default.Code,
+                "Admin Panel",
+                badgeText = "ADMIN",
+                onClick = onAdminClick
+            )
+        }
+        
         AccountMenuCard(Icons.Default.PowerSettingsNew, "Logout") { onLogout() }
 
         Box(
