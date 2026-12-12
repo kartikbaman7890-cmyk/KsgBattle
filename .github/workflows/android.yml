@@ -55,11 +55,22 @@ jobs:
               extra_deps = []
               if "firebase-bom" not in t:
                   extra_deps.append('    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))')
+              if "firebase-auth" not in t:
+                  extra_deps.append('    implementation("com.google.firebase:firebase-auth-ktx")')
               if "firebase-firestore" not in t:
                   extra_deps.append('    implementation("com.google.firebase:firebase-firestore-ktx")')
+              if "com.google.zxing:core" not in t:
+                  extra_deps.append('    implementation("com.google.zxing:core:3.5.3")')
               if extra_deps:
                   t = t.replace("dependencies {", "dependencies {\n" + "\n".join(extra_deps))
               ag.write_text(t)
+
+          ws = pathlib.Path("project/app/src/main/java/com/ksgbattle/app/WalletSystem.kt")
+          if ws.exists():
+              lines = ws.read_text().splitlines()
+              if len(lines) >= 57 and "!= null" not in lines[56]:
+                  lines[56] = re.sub(r'if\s*\((.+)\)', r'if ((\1) != null)', lines[56], count=1)
+                  ws.write_text("\n".join(lines) + "\n")
 
           img = None
           for p in sorted(pathlib.Path(".").rglob("*")):
