@@ -84,7 +84,7 @@ jobs:
               }
           }'''
           bp = re.compile(r'(?://[^\n]*Solo[^\n]*\n\s*)?listOf\(\s*Triple\("SOLO BATTLE"[\s\S]*?(?=(?://[^\n]*3x[^\n]*\n\s*)?Column\(verticalArrangement\s*=\s*Arrangement\.spacedBy\(10\.dp\)\)\s*\{\s*gridCategories\.chunked)', re.MULTILINE)
-          m, nr = bp.subn(sc + "\n          ", m, count=1)
+          m, nr = bp.subn(lambda _: sc + "\n          ", m, count=1)
           assert nr == 1 and '"SOLO BATTLE"' not in m
           m = m.replace('it.game.equals(activeCat, ignoreCase = true) ||', 'activeCat == "ALL" || it.game.equals(activeCat, ignoreCase = true) ||')
 
@@ -165,7 +165,7 @@ jobs:
               }
           }'''
           cp = re.compile(r'@Composable\s+private fun ClashStyleTournamentCard\([\s\S]*?(?=@Composable\s+private fun TournamentItemCard\()')
-          m, ncd = cp.subn(nc + "\n", m, count=1)
+          m, ncd = cp.subn(lambda _: nc + "\n", m, count=1)
           assert ncd == 1
 
           out, depth, i, n = [], 0, 0, len(m)
