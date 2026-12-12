@@ -101,10 +101,11 @@ jobs:
               txt = kt.read_text()
               changed = False
 
-              # 1. Hardcoded initial/default coin values -> 0
-              new_txt = re.sub(r'\b1150(?:\.0)?\b', '0', txt)
-              new_txt = re.sub(r'(bonusEarned\s*[:=][^\n=]*?)\b1000\b', r'\g<1>0', new_txt, flags=re.I)
-              new_txt = re.sub(r'(get(?:Long|Double)\(\s*"(?:coins|deposit|winning|bonus|balance)"\s*\)\s*\?:\s*)\d+(?:\.\d+)?[LfFdD]?', lambda x: x.group(1) + ('0.0' if '.' in x.group(0) else '0L'), new_txt)
+              # 1. Hardcoded initial/default coin values -> type-safe 0 / 0.0 / 0L
+              new_txt = re.sub(r'\b1150\.0([fF]?)\b', r'0.0\1', txt)
+              new_txt = re.sub(r'\b1150([LfF]?)\b', r'0\1', new_txt)
+              new_txt = re.sub(r'(bonusEarned\s*[:=][^\n=]*?)\b1000([LfF]?)\b', r'\g<1>0\2', new_txt, flags=re.I)
+              new_txt = re.sub(r'(get(?:Long|Double)\(\s*"(?:coins|deposit|winning|bonus|balance)"\s*\)\s*\?:\s*)\d+(?:\.\d+)?([LfFdD]?)', lambda x: x.group(1) + ('0.0' if '.' in x.group(0) else '0') + x.group(2), new_txt)
               if new_txt != txt:
                   txt = new_txt
                   changed = True
@@ -271,7 +272,7 @@ jobs:
                           drawRoundRect(p, topLeft = androidx.compose.ui.geometry.Offset(w * 0.80f, h * 0.34f), size = androidx.compose.ui.geometry.Size(w * 0.12f, h * 0.24f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(8f, 8f))
                           drawCircle(p, radius = w * 0.17f, center = androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.42f))
                           drawArc(p, startAngle = 180f, sweepAngle = 180f, useCenter = true, topLeft = androidx.compose.ui.geometry.Offset(w * 0.18f, h * 0.62f), size = androidx.compose.ui.geometry.Size(w * 0.64f, h * 0.58f))
-                          drawArc(p, startAngle = 0f, sweepAngle = 95f, useCenter = false, topLeft = androidx.compose.ui.geometry.Offset(w * 0.48f, h * 0.42f), size = androidx.compose.ui.geometry.Size(w * 0.36f, h * 0.2f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.05f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                                                    drawArc(p, startAngle = 0f, sweepAngle = 95f, useCenter = false, topLeft = androidx.compose.ui.geometry.Offset(w * 0.48f, h * 0.42f), size = androidx.compose.ui.geometry.Size(w * 0.36f, h * 0.2f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.05f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
                       }
                   }
                   Spacer(Modifier.height(2.dp))
@@ -319,9 +320,11 @@ jobs:
           '''.replace("__WA_GROUP__", WA_GROUP_URL).replace("__WA_CHAT__", WA_CHAT_URL).replace("__TG_URL__", TG_URL).replace("__EMAIL__", SUPPORT_EMAIL)
           m = m + "\n" + helpers
           reset_coins = '''LaunchedEffect(Unit) {
-                FirebaseAuth.getInstance().currentUser?.uid?.let { u ->
-                    FirebaseFirestore.getInstance().collection("users").document(u)
-                        .update(mapOf("coins" to 0L, "deposit" to 0L, "winning" to 0L, "bonus" to 0L))
+                runCatching {
+                    com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid?.let { u ->
+                        com.google.firebase.firestore.FirebaseFirestore.getInstance().collection("users").document(u)
+                            .update(mapOf("coins" to 0L, "deposit" to 0L, "winning" to 0L, "bonus" to 0L))
+                    }
                 }
             }
             '''
@@ -348,3 +351,4 @@ jobs:
         with:
           name: ksg-battle-debug-apk
           path: project/app/build/outputs/apk/debug/app-debug.apk
+          
