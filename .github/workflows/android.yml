@@ -298,22 +298,8 @@ jobs:
                               }
                               Text("Match Entry Fee Per Player: $feePer", color = Color(0xFFE5E7EB), fontSize = 13.sp)
                               Text("Total Payable Amount: ${feePer * selected.size}", color = Color(0xFFFFD54F), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                              Button(onClick = {
-    val totalPayable = feePer * selected.size
-    val availableCoins = dep + win + bon
-    if (totalPayable > 0 && availableCoins < totalPayable) {
-        Toast.makeText(
-            ctx,
-            "Balance kam hai! Kam se kam ₹$totalPayable chahiye (abhi ₹$availableCoins hai)",
-            Toast.LENGTH_SHORT
-        ).show()
-    } else {
-        onConfirm(selected.entries.joinToString(", ") { (k, nm) ->
-            val p = k.split("-")
-            "Team ${p[0]} ${p[1]}: $nm"
-        })
-    }
-}, modifier = Modifier.fillMaxWidth()) { Text("JOIN NOW") } 
+                                          Button(onClick = { val totalPayable = feePer * selected.size; val availableCoins = dep + win + bon; if (totalPayable > 0 && availableCoins < totalPayable) { Toast.makeText(ctx, "Balance kam hai! Kam se kam ₹$totalPayable chahiye (abhi ₹$availableCoins hai)", Toast.LENGTH_SHORT).show() } else { onConfirm(selected.entries.joinToString(", ") { (k, nm) -> val p = k.split("-"); "Team ${p[0]} ${p[1]}: $nm" }) } }, modifier = Modifier.fillMaxWidth()) { Text("JOIN NOW") }
+                                          
                           }
                       }
                   }
