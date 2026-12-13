@@ -42,6 +42,88 @@ val ESPORT_CATEGORIES = listOf(
     "CS 4V4"
 )
 
+private val DEFAULT_TOURNAMENT_RULES = """🔥 FREE FIRE TOURNAMENT RULES & GUIDELINES
+━━━━━━━━━━━━━━━━━━━━
+
+⚔️ MATCH RESTRICTIONS
+❌ Double Vector is NOT allowed (Single Vector allowed)
+❌ M79 Launcher is strictly banned
+✅ Gun Attributes must be ON
+━━━━━━━━━━━━━━━━━━━━
+
+🚫 VIOLATIONS
+• Any rule violation will result in immediate action
+• Account ban
+• Disqualification
+• Rewards forfeited
+━━━━━━━━━━━━━━━━━━━━
+
+📋 ENTRY REQUIREMENTS
+• Minimum Level 40+
+• Enter only your In Game Username (NOT UID)
+• Entry fee is per individual (not per squad or duo)
+━━━━━━━━━━━━━━━━━━━━
+
+🎮 MATCH PROCESS
+• Room ID and Password will be shared 10 minutes before match
+• Match starts 10 minutes after sharing
+• Join on time — No refund for late entry
+• First Come First Serve basis
+━━━━━━━━━━━━━━━━━━━━
+
+🕹️ GAMEPLAY RULES
+• Teaming and griefing strictly prohibited
+• Do NOT change position after joining room
+• Only mobile devices allowed (No emulator or hacks)
+• Hackers will be permanently banned
+━━━━━━━━━━━━━━━━━━━━
+
+🏆 REWARDS
+• Rewards given per kill
+• Check app for full reward details
+━━━━━━━━━━━━━━━━━━━━
+
+🎥 FAIR PLAY
+• Record your gameplay
+• If Room Full or kick issue happens:
+  - Start screen recording before joining
+  - Record till match starts
+  - Send proof to Telegram Support for refund
+━━━━━━━━━━━━━━━━━━━━
+
+⚠️ HACKER REPORTING
+• Report with screenshot or video proof
+• Hacker will be banned and refund given
+━━━━━━━━━━━━━━━━━━━━
+
+🙏 PLAYER BEHAVIOR
+• Respect admins and players
+• No abusive language
+• Violators will lose winnings and account
+━━━━━━━━━━━━━━━━━━━━
+
+👥 SQUAD RULE
+• Squad leader is responsible for team behavior
+• No bullying or toxic behavior
+━━━━━━━━━━━━━━━━━━━━
+
+📌 GENERAL RULES
+• Contact Telegram Support for issues
+• Matches may be rescheduled if players are less
+• Do NOT share Room ID or Password
+• This is a paid match (entry fee required)
+• Players are responsible for their own technical issues
+• No match restart for personal problems
+━━━━━━━━━━━━━━━━━━━━
+
+📱 IN GAME RULES
+• Latest Free Fire version required
+• Standard game rules apply
+• Teaming will result in instant disqualification
+━━━━━━━━━━━━━━━━━━━━
+
+🔥 Play Fair. Play Hard. Good Luck! 🔥"""
+
 @Composable
 internal fun AdminPanelScreen(
     db: FirebaseFirestore,
@@ -63,6 +145,7 @@ internal fun AdminPanelScreen(
     var perKill by remember { mutableStateOf("10") }
     var entryFee by remember { mutableStateOf("15") }
     var maxSlots by remember { mutableStateOf("48") }
+    var description by remember { mutableStateOf(DEFAULT_TOURNAMENT_RULES) }
     var matchStatus by remember { mutableStateOf("UPCOMING") }
 
     var requests by remember { mutableStateOf<List<WalletRequest>>(emptyList()) }
@@ -230,6 +313,15 @@ internal fun AdminPanelScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
 
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it },
+                        label = { Text("Description / Rules", color = Muted) },
+                        minLines = 4,
+                        maxLines = 8,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
                     Text("Initial Status:", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("UPCOMING", "ONGOING", "RESULTS").forEach { st ->
@@ -284,10 +376,12 @@ internal fun AdminPanelScreen(
                                     "roomPass" to "Hidden",
                                     "winner" to "",
                                     "watchUrl" to "",
+                                    "description" to description.trim().ifEmpty { DEFAULT_TOURNAMENT_RULES },
                                     "status" to matchStatus
                                 )
                             )
                             title = ""
+                            description = DEFAULT_TOURNAMENT_RULES
                             Toast.makeText(context, "Published in $selectedCategory!", Toast.LENGTH_SHORT).show()
                         },
                         modifier = Modifier.fillMaxWidth(),
@@ -406,7 +500,7 @@ internal fun AdminPanelScreen(
                                             val curDep = snap.getLong("deposit") ?: 0L
                                             if (r.type == "DEPOSIT") {
                                                 tx.update(
-                                                                            userRef,
+                                                    userRef,
                                                     mapOf("coins" to curCoins + r.amount, "deposit" to curDep + r.amount)
                                                 )
                                             } else {
