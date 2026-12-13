@@ -256,7 +256,7 @@ jobs:
                                               seats.forEach { pos ->
                                                   val key = "$tm-$pos"; val isTaken = taken[key] == true; val isSel = selected.containsKey(key)
                                                   Row(Modifier.clickable(enabled = !isTaken) { if (isSel) selected.remove(key) else selected[key] = "Player ${selected.size + 1}" }.padding(2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                                                                            Box(Modifier.size(18.dp).clip(RoundedCornerShape(3.dp)).background(if (isTaken) Color(0xFF4B5563) else if (isSel) ksgRed else ksgDark).border(1.5.dp, if (isTaken) Color(0xFF4B5563) else if (isSel) Color(0xFFFFD54F) else Color(0xFF9CA3AF), RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) { if (isTaken || isSel) Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(13.dp)) }
+                                                      Box(Modifier.size(18.dp).clip(RoundedCornerShape(3.dp)).background(if (isTaken) Color(0xFF4B5563) else if (isSel) ksgRed else ksgDark).border(1.5.dp, if (isTaken) Color(0xFF4B5563) else if (isSel) Color(0xFFFFD54F) else Color(0xFF9CA3AF), RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) { if (isTaken || isSel) Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(13.dp)) }
                                                       Text(pos, color = Color(0xFFF3F4F6), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                                   }
                                               }
@@ -298,8 +298,7 @@ jobs:
                               }
                               Text("Match Entry Fee Per Player: $feePer", color = Color(0xFFE5E7EB), fontSize = 13.sp)
                               Text("Total Payable Amount: ${feePer * selected.size}", color = Color(0xFFFFD54F), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                                          Button(onClick = { val totalPayable = feePer * selected.size; val availableCoins = dep + win + bon; if (totalPayable > 0 && availableCoins < totalPayable) { Toast.makeText(ctx, "Balance kam hai! Kam se kam ₹$totalPayable chahiye (abhi ₹$availableCoins hai)", Toast.LENGTH_SHORT).show() } else { onConfirm(selected.entries.joinToString(", ") { (k, nm) -> val p = k.split("-"); "Team ${p[0]} ${p[1]}: $nm" }) } }, modifier = Modifier.fillMaxWidth()) { Text("JOIN NOW") }
-                                          
+                              Button(onClick = { val totalPayable = feePer * selected.size; val availableCoins = dep + win + bon; if (totalPayable > 0 && availableCoins < totalPayable) { Toast.makeText(ctx, "Balance kam hai! Kam se kam ₹$totalPayable chahiye (abhi ₹$availableCoins hai)", Toast.LENGTH_SHORT).show() } else { onConfirm(selected.entries.joinToString(", ") { (k, nm) -> val p = k.split("-"); "Team ${p[0]} - ${p[1]}: ${nm.trim().ifEmpty { "Player" }}" }) } }, modifier = Modifier.fillMaxWidth(0.82f).height(46.dp), shape = RoundedCornerShape(8.dp), colors = ButtonDefaults.buttonColors(containerColor = ksgRed)) { Text("JOIN NOW", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp) }
                           }
                       }
                   }
@@ -308,18 +307,17 @@ jobs:
                   val p = ek.split("-")
                   AlertDialog(onDismissRequest = { editingKey = null }, containerColor = ksgCard, title = { Text("Team ${p[0]} • Position ${p[1]}", color = Color.White, fontWeight = FontWeight.Bold) }, text = { OutlinedTextField(value = editText, onValueChange = { editText = it }, label = { Text("In-Game Player Name", color = Muted) }, singleLine = true, modifier = Modifier.fillMaxWidth()) }, confirmButton = { Button(onClick = { if (editText.isNotBlank()) selected[ek] = editText.trim(); editingKey = null }, colors = ButtonDefaults.buttonColors(containerColor = ksgRed)) { Text("SAVE", color = Color.White) } }, dismissButton = { TextButton(onClick = { editingKey = null }) { Text("Cancel", color = Muted) } })
               }
-          }’’’
-          m, _ = re.compile(r'@Composable\s+private fun JoinDialog\([\s\S]*?(?=@Composable\s+private fun AdminPinDialog)').subn(new_join, src)
+          }'''
+          m, _ = re.compile(r'@Composable\s+private fun JoinDialog\([\s\S]*?(?=@Composable\s+private fun AdminPinDialog\()').subn(lambda _: jd + "\n\n", m, count=1)
 
-helpers = '''
-fun openKsgLink(ctx: android.content.Context, url: String) {
-    try { ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)), "Open with")) }
-    catch (_: Exception) { Toast.makeText(ctx, "WhatsApp ya Telegram install karein", Toast.LENGTH_SHORT).show() }
-}
+          helpers = '''
+          fun openKsgLink(ctx: android.content.Context, url: String) {
+              try { ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)), "Open with")) }
+              catch (_: Exception) { Toast.makeText(ctx, "WhatsApp ya Telegram install karein", Toast.LENGTH_SHORT).show() }
+          }
 
-@Composable
-fun KsgEarnWhatsAppBanners() {
-
+          @Composable
+          fun KsgEarnWhatsAppBanners() {
               val ctx = LocalContext.current
               Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                   repeat(3) {
@@ -449,4 +447,3 @@ fun KsgEarnWhatsAppBanners() {
         with:
           name: ksg-battle-debug-apk
           path: project/app/build/outputs/apk/debug/app-debug.apk
-          
