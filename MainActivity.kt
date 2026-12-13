@@ -411,7 +411,8 @@ private fun PrimexTopBar(
             modifier = Modifier
                 .weight(1f)
                 .clickable {
-                    val siteUri = android.net.Uri.parse("https://kartikbaman7890-cmyk.github.io/KsgBattle/")
+                    val siteUri = android.net.Uri.parse("https://ksgbattleofficial.github.io/KsgBattle/")
+                    
                     val chromeIntent = android.content.Intent(android.content.Intent.ACTION_VIEW, siteUri).apply {
                         setPackage("com.android.chrome")
                         addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
